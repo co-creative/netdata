@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Net.Code.ADONet;
 
 using static DBNullHelper;
@@ -65,7 +67,12 @@ internal static class Converter
         // DateTimeOffset is not IConvertible; same conversion as DataRecordGetterExtensions.GetDateTimeOffset
         DateTime d when targetType == typeof(DateTimeOffset) => new DateTimeOffset(d),
         DateOnly or TimeOnly or DateTime or TimeSpan when ConvertDateOrTime(value, targetType) is { } converted => converted,
-        _ => System.Convert.ChangeType(value, targetType)
+        string s when ConvertText(s, targetType) is { } converted => converted,
+        // a Guid stored as 16 bytes (Oracle RAW(16), MySQL BINARY(16))
+        byte[] { Length: 16 } bytes when targetType == typeof(Guid) => new Guid(bytes),
+        // Invariant: a database value does not depend on the culture of the thread. With the current culture, the text
+        // '12.50' (how SQLite stores a decimal) is 1250 where the comma is the decimal separator.
+        _ => System.Convert.ChangeType(value, targetType, CultureInfo.InvariantCulture)
     };
 
     // DateOnly and TimeOnly are not IConvertible, so Convert.ChangeType cannot map them to or from
@@ -80,11 +87,22 @@ internal static class Converter
         _ => null
     };
 
+    // SQLite has no types for these, so its providers write them as text; none of them is IConvertible.
+    private static object? ConvertText(string text, Type targetType) =>
+        targetType == typeof(Guid) ? Guid.Parse(text)
+        // through DateTime, because the text can have a time
+        : targetType == typeof(DateOnly) ? DateOnly.FromDateTime(DateTime.Parse(text, CultureInfo.InvariantCulture))
+        : targetType == typeof(TimeOnly) ? TimeOnly.Parse(text, CultureInfo.InvariantCulture)
+        : targetType == typeof(TimeSpan) ? TimeSpan.Parse(text, CultureInfo.InvariantCulture)
+        // without an offset it is UTC, as Microsoft.Data.Sqlite reads it
+        : targetType == typeof(DateTimeOffset) ? DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal)
+        : null;
+
     // Enums: strings are parsed by name (case-insensitive), numeric values are converted
     // to the underlying integral type first (e.g. Int64 from SQLite into an int-based enum).
     private static object ConvertToEnum(object value, Type enumType) => value switch
     {
         string s => Enum.Parse(enumType, s, ignoreCase: true),
-        _ => Enum.ToObject(enumType, System.Convert.ChangeType(value, Enum.GetUnderlyingType(enumType)))
+        _ => Enum.ToObject(enumType, System.Convert.ChangeType(value, Enum.GetUnderlyingType(enumType), CultureInfo.InvariantCulture))
     };
 }

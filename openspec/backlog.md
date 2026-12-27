@@ -29,14 +29,16 @@ it is picked up. Remove an entry when its change is created.
   `WithParameter`, remove an unused one.
 - **Opt-in failure on extra columns** in the `strict-mapping-errors` check, for code that wants to forbid
   `SELECT *`.
+- **ADONET005 for `AsMultiResultSet`.** The analyzer does not compare several `SELECT` lists with several types.
 - **Agent rule files for other tools** (Copilot instructions, Cursor rules) generated from `docs/FOR_AGENTS.md`, if
   `llms.txt` turns out not to be enough.
 
 ## Before and after 8.0.0
 
-- **Before `kit release 8.0.0`:** delete `Net.Code.ADONet/CompatibilitySuppressions.xml` and set
-  `KitPackageValidationBaseline` to 8.0.0-preview.2 in the same commit. Against preview 2 the suppression is
-  unnecessary, which fails the pack in `release.yml`, after the tag is pushed.
+- **Before the release after 8.0.0-preview.3:** `Net.Code.ADONet/CompatibilitySuppressions.xml` allows the new return type
+  of `Update` against 8.0.0-preview.2. Once a later version is the baseline the suppressions are unnecessary, which fails
+  the pack in `release.yml`, after the tag is pushed. Delete the file and set `KitPackageValidationBaseline` to that
+  version in the same commit. Validation is incremental: delete `obj/**/*.ValidatePackage.semaphore` before a local pack.
 - **After 8.0.0 is published:** the next `kit release` sets the baseline to 8.0.0 (task 7.4 of `streamline-api-v8`).
 
 ## Open questions
@@ -46,10 +48,7 @@ it is picked up. Remove an entry when its change is created.
 
 ## Found while implementing 8.0 (2026-12-19)
 
-- **Generator limits that 8.0 makes visible.** `[MapFromDataRecord]` types must be `public`; inherited properties are
-  not mapped; a get-only or computed property makes the generated code fail with CS0200; a non-positional or derived
-  record gets no mapper (ADONET006). Under 7.x such types were read through reflection.
+- **Inherited properties are not mapped** by the generator: they keep their default values. Under 7.x they were read
+  through reflection.
 - **Microsoft.Data.Sqlite in the integration tests.** The `MSSqLite` test class uses `SqLiteDb`, so only
   System.Data.SQLite is covered.
-- **`[Column]` with other attributes.** The generator honours `[Column]` only when it is the property's only
-  attribute.

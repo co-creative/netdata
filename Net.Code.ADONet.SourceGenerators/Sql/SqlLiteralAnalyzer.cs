@@ -255,7 +255,7 @@ public sealed class SqlLiteralAnalyzer : DiagnosticAnalyzer
         {
             // only the generated To<Type> method, passed as a method group
             if (selector.Value is not IDelegateCreationOperation { Target: IMethodReferenceOperation { Method: var target } }
-                || !target.IsStatic || target.Name != "To" + type.Name || target.ContainingType?.Name != type.Name + "Mapper"
+                || !target.IsStatic || target.Name != "To" + type.Name || !MapperInfo.IsMapperName(target.ContainingType?.Name, type)
                 || !SymbolEqualityComparer.Default.Equals(target.ReturnType, type))
                 return null;
         }

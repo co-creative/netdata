@@ -14,5 +14,11 @@ public enum RecordedCommandKind
     /// <summary>A CRUD helper ran several commands with the same text as one batch.</summary>
     Batch,
     /// <summary>Rows were written with SQL Server bulk copy.</summary>
-    BulkCopy
+    BulkCopy,
+    /// <summary>A transaction was begun through the Db.</summary>
+    BeginTransaction,
+    /// <summary>The Db's transaction was committed through its scope.</summary>
+    Commit,
+    /// <summary>The Db's transaction was rolled back through its scope, or its scope was disposed without a commit.</summary>
+    Rollback
 }

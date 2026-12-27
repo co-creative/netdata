@@ -26,7 +26,7 @@ The [release notes of SqlClient 8.0](https://github.com/dotnet/SqlClient/release
 
 There are two fixes; for a struct only the second, because `[MapFromDataRecord]` is for classes and records.
 
-**Add `[MapFromDataRecord]` and `partial`** to the type (and `partial` to every type that contains it). The type must be `public`. The generator then implements `IMapFromDataRecord<T>`; if `partial` is missing it reports warning `ADONET002`.
+**Add `[MapFromDataRecord]` and `partial`** to the type (and `partial` to every type that contains it). The generator then implements `IMapFromDataRecord<T>`; if `partial` is missing it reports warning `ADONET002`.
 
 ```csharp fragment
 // 7.x
@@ -47,10 +47,21 @@ Check these differences when you switch a type to a generated mapper:
 
 - The column naming convention comes from `[MapFromDataRecord(ColumnNamingConvention = ...)]`, not from the `Db`. For Oracle and DB2 set `NamingConvention.UPPERCASE`, for PostgreSQL `NamingConvention.lowercase`; see [Column names](SOURCE_GENERATOR.md#column-names).
 - A class gets every property from a column, so every property needs a column in the query. The reflection mapping skipped properties without a column.
-- The generator maps the properties the type declares itself: properties inherited from a base class keep their default values. A class with a get-only or computed property does not compile; use a record, or a mapping function.
-- A record needs one constructor that takes all its init-only properties. A non-positional record, or one that derives from a record with properties, is error `ADONET006`.
-- Each column is read with the typed getter for the property (`GetInt32`, ...), and the provider converts the value where it can. The reflection mapping converted with `Convert.ChangeType`. A column of another category than the property (text for a number) throws `MappingException` before the first row; a column the getter still cannot read (SqlClient's `GetInt32` on a `bigint`) throws the provider's exception at the row.
+- The generator maps the properties the type declares itself: properties inherited from a base class keep their default values. Computed and get-only properties are not mapped, as before.
+- A record needs one constructor that takes all its init-only properties. A non-positional record, or one that derives from a record with properties, is error [`ADONET006`](ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper); so are other types a mapper cannot create.
+- A numeric column must always fit the property: a `bigint` column no longer reads into an `int` property, nor a `decimal` column into a `double`. Use a wider property or a `CAST`; [Numbers](MAPPING.md#numbers) has the table. `COUNT(*)` is a `bigint` on PostgreSQL and MySQL. Oracle is exempt.
+- Each column is read with the typed getter for the property (`GetInt32`, ...), and the provider converts the value where it can. The reflection mapping converted with `Convert.ChangeType`. A column of another category than the property (text for a number) throws `MappingException` before the first row.
 - Only the [supported property types](SOURCE_GENERATOR.md#supported-property-types) can be mapped; others are error `ADONET001`.
+
+## Also new when you come from 7.1
+
+7.2.0 was never published to nuget.org. Its changes are part of 8.0, so read its [release notes](RELEASE_NOTES.md#720) too: some change behaviour, such as a `NULL` for a non-nullable value type, which now throws everywhere.
+
+## Commands, transactions and CRUD helpers
+
+- `Update` and `UpdateAsync` return the number of rows updated (`int`, `ValueTask<int>`). Calls compile unchanged; recompile code built against 7.x.
+- `AsMultiResultSet` throws `InvalidOperationException` when the command returns fewer result sets than you read. It used to give empty collections.
+- The CRUD helpers and `AsScalar` convert values with the invariant culture, no longer with the culture of the thread. This matters for numbers and dates stored as text, as SQLite does: if your application wrote such text itself in another format, read it as a `string`.
 
 ## Mapping errors: MappingException
 

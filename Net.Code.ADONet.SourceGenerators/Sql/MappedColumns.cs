@@ -7,11 +7,12 @@ namespace Net.Code.ADONet.SourceGenerators.Sql;
 internal static class MappedColumns
 {
     /// <summary>The column names, or null when the generator generates no mapper for the type: an unsupported property
-    /// (ADONET001), or a record that cannot be created through its constructor (ADONET006).</summary>
+    /// (ADONET001), or a type that a mapper cannot create (ADONET006).</summary>
     public static IReadOnlyList<string>? Of(ITypeSymbol type)
     {
-        if (new MapperInfo(type).Properties is not { } properties || properties.Any(p => p.Getter is null)) return null;
+        var mapper = new MapperInfo(type);
+        if (mapper.Unsupported is not null || mapper.Properties.Any(p => p.Getter is null)) return null;
         // ColumnName already has [Column] and the naming convention applied
-        return properties.Select(p => p.ColumnName).ToList();
+        return mapper.Properties.Select(p => p.ColumnName).ToList();
     }
 }

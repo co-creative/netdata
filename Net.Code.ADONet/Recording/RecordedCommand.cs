@@ -44,6 +44,9 @@ public sealed class RecordedCommand
     internal static RecordedCommand BulkCopy(int sequence, string table, IReadOnlyList<string> columns)
         => new(sequence, RecordedCommandKind.BulkCopy, CommandType.TableDirect, table, NoParameters, NoParameterSets, columns);
 
+    internal static RecordedCommand Transaction(int sequence, RecordedCommandKind kind, IsolationLevel isolationLevel)
+        => new(sequence, kind, CommandType.Text, "", NoParameters, NoParameterSets, NoColumns) { IsolationLevel = isolationLevel };
+
     /// <summary>
     /// Reads the values of the Output, InputOutput and ReturnValue parameters again from <paramref name="source"/>
     /// when the entry completes with a result; <see cref="Parameters"/> must be the array copied from it.
@@ -69,7 +72,7 @@ public sealed class RecordedCommand
     /// <summary>The command type. <see cref="CommandType.TableDirect"/> for a bulk copy.</summary>
     public CommandType CommandType { get; }
 
-    /// <summary>The command text. For a bulk copy, the destination table.</summary>
+    /// <summary>The command text. For a bulk copy, the destination table; empty for the begin or end of a transaction.</summary>
     public string CommandText { get; }
 
     /// <summary>
@@ -82,8 +85,16 @@ public sealed class RecordedCommand
     /// <summary>For a batch, the parameters of each command in the batch; empty for other kinds.</summary>
     public IReadOnlyList<IReadOnlyList<RecordedParameter>> ParameterSets { get; }
 
-    /// <summary>The number of commands: the number of parameter sets for a batch, 1 otherwise.</summary>
-    public int CommandCount => Kind == RecordedCommandKind.Batch ? ParameterSets.Count : 1;
+    /// <summary>The number of commands: the number of parameter sets for a batch, 0 for the begin or end of a transaction, 1 otherwise.</summary>
+    public int CommandCount => Kind == RecordedCommandKind.Batch ? ParameterSets.Count : IsTransaction ? 0 : 1;
+
+    /// <summary>
+    /// The isolation level asked for when a transaction began; <see cref="System.Data.IsolationLevel.Unspecified"/> when
+    /// none was, and for other kinds.
+    /// </summary>
+    public IsolationLevel IsolationLevel { get; private init; } = IsolationLevel.Unspecified;
+
+    internal bool IsTransaction => Kind is RecordedCommandKind.BeginTransaction or RecordedCommandKind.Commit or RecordedCommandKind.Rollback;
 
     /// <summary>For a bulk copy, the destination column names; empty for other kinds.</summary>
     public IReadOnlyList<string> Columns { get; }
@@ -134,6 +145,8 @@ public sealed class RecordedCommand
         if (!TryComplete(captureOutput: true)) return;
         RowsRead = rowsPerResultSet.ToArray();
     }
+
+    internal void CompleteTransaction() => TryComplete(captureOutput: false);
 
     internal void CompleteUnknown() => TryComplete(captureOutput: false);
 

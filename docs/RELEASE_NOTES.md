@@ -8,9 +8,29 @@ The playground can also open a selected SQLite file as a temporary local copy at
 
 ## Unreleased
 
+What testing 8.0.0-preview.2 in an application found.
+
+### Breaking
+
+- **A transaction that the database ended no longer lets the rest of the work through.** SQL Server rolls a transaction back after some errors (`XACT_ABORT`, a deadlock). When the code caught the error, the `Db` forgot the transaction, and later commands were committed by themselves. Now every command throws `InvalidOperationException` until the scope is disposed. See [When the database ends the transaction](TRANSACTIONS.md#when-the-database-ends-the-transaction).
+- **A numeric column must always fit the property**, for the generic read methods. A `bigint` column for an `int` property is a `MappingException` before the first row; SqlClient threw `InvalidCastException` at the first row, and other providers failed only on a value that did not fit. Oracle is exempt, and `DbConfig.AllowNarrowingConversions` exempts a configuration of your own. See [Numbers](MAPPING.md#numbers).
+- **`Update` and `UpdateAsync` return the number of rows updated**, so an update of a row that no longer exists can be noticed. A binary break, not a source break.
+- **Recordings show transactions**: `begin-transaction`, `commit` and `rollback` are entries of their own, so approved texts with a transaction change. See [What is recorded](TESTING.md#what-is-recorded).
+- **`AsMultiResultSet` throws when the command returns fewer result sets than are read**, instead of giving empty collections.
+
+### Added
+
+- Generated mappers read a number into any type it always fits, on every provider: `smallint` into `int`, `int` into `long` or `decimal`, a SQL Server `bit` into a number. SqlClient refused these.
+- The source generator maps `internal` types, classes with computed or get-only properties (which are skipped), and nested types with the same name in different types. `[Column]` also works next to other attributes, such as `[Key]`.
+- Error [`ADONET006`](ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper) names a type that a mapper cannot create, and why.
+
 ### Fixed
 
-- **One record that cannot be mapped no longer stops the source generator.** A `[MapFromDataRecord]` record without a constructor that takes its init-only properties (a non-positional or derived record) made the generator fail with warning CS8785, so no type in the project got a mapper. That record is now error [`ADONET006`](ANALYZERS.md#adonet006-record-cannot-be-created-through-its-constructor), and the other types get their mapper.
+- **Numbers stored as text were read with the culture of the thread** by the CRUD helpers and `AsScalar`. SQLite stores a `decimal` as text, so where the comma is the decimal separator (Belgium, Germany, France), `12.50` could be read as `125`, without an error. Conversions now use the invariant culture.
+- The CRUD helpers and `AsScalar` read `Guid`, `DateOnly`, `TimeOnly`, `TimeSpan` and `DateTimeOffset` from text, as SQLite stores them; they could write them, but not read them back.
+- A null `byte[]` in the CRUD helpers and `WithParameters` is sent as binary. SQL Server rejected it for a `varbinary` column.
+- `Update` of a type with only key properties throws a clear exception instead of sending invalid SQL.
+- One type that cannot be mapped no longer stops the source generator (warning CS8785), which left every type in the project without a mapper.
 
 ## 8.0.0-preview.2
 

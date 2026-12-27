@@ -5,13 +5,13 @@ For simple tables, the CRUD helpers write the SQL for you from the type: one tab
 | Method | Statement |
 |---|---|
 | `Insert(items)`, `InsertAsync(items)` | `INSERT INTO T (...) VALUES (...)` per item |
-| `Update(items)`, `UpdateAsync(items)` | `UPDATE T SET ... WHERE key = ...` per item |
+| `Update(items)`, `UpdateAsync(items)` | `UPDATE T SET ... WHERE key = ...` per item; returns the number of rows updated |
 | `Delete(items)`, `DeleteAsync(items)` | `DELETE FROM T WHERE key = ...` per item |
 | `SelectOne<T>(key)`, `SelectOneAsync<T>(key)` | `SELECT ... FROM T WHERE key = ...`; `null` when there is no row |
 | `SelectAll<T>()`, `SelectAllAsync<T>()` | `SELECT ... FROM T` |
 | `Count<T>()`, `CountAsync<T>()` | `SELECT COUNT(*) FROM T` |
 
-Inside a transaction begun with `db.BeginTransaction()`, they run in it without being given it (see [Transactions](TRANSACTIONS.md)). For a transaction you started on `db.Connection` yourself, each has an overload that takes a `DbTransaction`: `db.Insert(items, transaction)`, `await db.InsertAsync(items, transaction, cancellationToken)`. Pass `null` for no transaction.
+Inside a transaction begun with `db.BeginTransaction()`, they run in it without being given it (see [Transactions](TRANSACTIONS.md)). For a transaction you started on `db.Connection` yourself, each has an overload that takes a `DbTransaction`: `db.Insert(items, transaction)`, `await db.InsertAsync(items, transaction, cancellationToken)`. Pass `null` for no transaction. `InsertAsync` returns a `ValueTask`, and `UpdateAsync` a `ValueTask<int>`: await them directly, or call `AsTask()` where you need a `Task`.
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
@@ -46,6 +46,17 @@ The helpers follow the rules in [Mapping rows to types](MAPPING.md#table-names-a
 - A key with `[DatabaseGenerated(DatabaseGeneratedOption.Identity)]` is not inserted, so the database can fill it in. The helpers do not read the generated value back.
 
 Names are not quoted, so a table or column named after a reserved word (`Order`, `User`) needs `[Table]` or `[Column]` with a name the database accepts, or plain SQL.
+
+## Rows updated
+
+`Update` and `UpdateAsync` return the number of rows updated, over all items. When it is lower than the number of items, a row was not there, for example because someone else deleted it:
+
+```csharp fragment
+if (await db.UpdateAsync([product], cancellationToken) == 0)
+    throw new InvalidOperationException($"Product {product.Id} no longer exists");
+```
+
+The provider counts the rows. On SQL Server with `SET NOCOUNT ON` there is no count, and the result is -1. A type with only key properties has nothing to update, so `Update` throws `InvalidOperationException`.
 
 ## The key for SelectOne
 

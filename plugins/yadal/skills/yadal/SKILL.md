@@ -25,7 +25,7 @@ This page is for coding agents, and for people who review their code. The tests 
 | Call a stored procedure | `db.StoredProcedure(name)`, then as above. |
 | Use a transaction | `await using var transaction = await db.BeginTransactionAsync(cancellationToken: cancellationToken)`; every command and helper of the `Db` runs in it; then `CommitAsync`. See [Transactions](https://co-creative.github.io/netdata/TRANSACTIONS.md). |
 | Read several result sets | `AsMultiResultSetAsync<Order, OrderLine>(cancellationToken)` (two to five types). |
-| Insert, update, delete or select whole rows of one table | `InsertAsync(items, cancellationToken)`, `UpdateAsync`, `DeleteAsync`, `SelectOneAsync<T>(key, cancellationToken)`, `SelectAllAsync<T>`, `CountAsync<T>`. See [CRUD helpers](https://co-creative.github.io/netdata/CRUD.md). |
+| Insert, update, delete or select whole rows of one table | `InsertAsync(items, cancellationToken)`, `UpdateAsync` (returns the number of rows updated), `DeleteAsync`, `SelectOneAsync<T>(key, cancellationToken)`, `SelectAllAsync<T>`, `CountAsync<T>`. See [CRUD helpers](https://co-creative.github.io/netdata/CRUD.md). |
 | Load many rows into SQL Server | `BulkCopyAsync(items, cancellationToken)`, from `Net.Code.ADONet.Extensions.SqlClient`. See [SQL Server extras](https://co-creative.github.io/netdata/SQL_SERVER.md). |
 | Log the commands | Pass an `ILogger` to the constructor: `new Db(connectionString, factory, logger)`. See [Logging](https://co-creative.github.io/netdata/LOGGING.md). |
 | Show which commands a change runs | `using var recording = db.StartRecording();` and compare `recording.ToText()` with an approved file. See [below](#show-what-a-change-does-to-the-database). |
@@ -121,23 +121,25 @@ At compile time:
 
 | Error | Cause | Fix |
 |---|---|---|
-| CS0311, CS0315 on `AsEnumerable<T>()` or `Single<T>()` | `T` has no generated mapper. | Mark `T` `[MapFromDataRecord]` and declare it `public partial` (a class or record, not a struct), or pass a mapping function: `AsEnumerable(r => ...)`. |
+| CS0311, CS0315 on `AsEnumerable<T>()` or `Single<T>()` | `T` has no generated mapper. | Mark `T` `[MapFromDataRecord]` and declare it `partial` (a class or record, not a struct), or pass a mapping function: `AsEnumerable(r => ...)`. |
 | [ADONET001](https://co-creative.github.io/netdata/ANALYZERS.md#adonet001-unsupported-property-type) | A property has a type the generator cannot read. | Use a [supported type](https://co-creative.github.io/netdata/SOURCE_GENERATOR.md#supported-property-types), or a mapping function. |
 | [ADONET002](https://co-creative.github.io/netdata/ANALYZERS.md#adonet002-type-is-not-partial) | The type, or a type that contains it, is not `partial`. | Declare each of them `partial`. |
 | [ADONET003](https://co-creative.github.io/netdata/ANALYZERS.md#adonet003-sql-parameter-is-not-supplied) | The SQL uses a parameter that the call does not supply. | Supply it, or remove it from the SQL. |
 | [ADONET004](https://co-creative.github.io/netdata/ANALYZERS.md#adonet004-supplied-parameter-is-not-used) | The call supplies a parameter that the SQL does not use. | Remove it, or use it in the SQL. |
 | [ADONET005](https://co-creative.github.io/netdata/ANALYZERS.md#adonet005-mapped-column-is-not-selected) | The `SELECT` list does not return a column that the type maps. | Select the column, or remove the property. |
-| [ADONET006](https://co-creative.github.io/netdata/ANALYZERS.md#adonet006-record-cannot-be-created-through-its-constructor) | A record does not have one constructor that takes its init-only properties: a non-positional or derived record. | Declare every property in the record's own parameter list, or use a mapping function. |
+| [ADONET006](https://co-creative.github.io/netdata/ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper) | A mapper cannot create the type; the message says why. Often a non-positional or derived record. | Declare every property in the record's own parameter list, or use a mapping function. |
 
 At run time:
 
 | Exception | Cause | Fix |
 |---|---|---|
-| `MappingException` | Before the first row: a mapped column is missing from the result, or its type does not fit the property. The message lists every problem, the unmapped columns and the SQL. | Rename in the SQL with `AS`, set `ColumnNamingConvention` (see below), or correct the property type. See [Checking the result](https://co-creative.github.io/netdata/MAPPING.md#checking-the-result). |
+| `MappingException` | Before the first row: a mapped column is missing from the result, or its type does not fit the property. The message lists every problem, the unmapped columns and the SQL. | Rename in the SQL with `AS`, set `ColumnNamingConvention` (see below), or correct the property type. `COUNT(*)` is a `long` on PostgreSQL and MySQL: use a `long` property, or `CAST` in the SQL. See [Checking the result](https://co-creative.github.io/netdata/MAPPING.md#checking-the-result). |
 | `NullReferenceException`: "Column 'X' is NULL, but ..." | A `NULL` for a non-nullable value-type property. | Make the property nullable, or use `COALESCE` in the SQL. |
 | `NullReferenceException`: "Value is DbNull (NULL) ..." | `AsScalar<int>()` read `NULL` or no row. | Ask for `int?`. |
 | `InvalidOperationException` from `Single<T>()` | No row, or more than one. | Use `AsEnumerable<T>().SingleOrDefault()` when the row can be missing. |
 | SqlClient: "ExecuteNonQuery requires the command to have a transaction" | A command without the active transaction. | Begin it with `db.BeginTransactionAsync()`, so every command gets it; or pass it to every command (`InTransaction`) and helper (`InsertAsync(items, transaction, cancellationToken)`). |
+| `InvalidOperationException`: "The transaction begun through this Db has ended, but not through its scope" | The database rolled the transaction back after an error that the code caught. | Let the exception leave the `await using` block of the transaction, and start the unit of work again. |
+| `InvalidOperationException`: "The command returned 1 result set(s), but 2 are read" | A `SELECT` is missing from the SQL. | Add it. |
 | `InvalidOperationException` from `StartRecording()` | A recording is already active on this `Db`. | Dispose the first recording. |
 
 ## Databases

@@ -228,7 +228,11 @@ public class MapFromDataRecordInterfaceTests
     [Arguments("public partial record Person(int Id, string Name) : Base(Id);")]
     [Arguments("public partial record Person(int Id) { public string Name { get; init; } = \"\"; }")]
     [Arguments("public partial record Person(int Id, string Name) { public Person(string Name, int Id) : this(Id, Name) { } }")]
-    public async Task RecordWithoutMatchingConstructor_Reports_ADONET006_AndOtherTypesKeepTheirMapper(string declaration)
+    [Arguments("public abstract partial record Person(int Id);")]
+    [Arguments("public partial record Person<T>(int Id);")]
+    [Arguments("public partial class Person(int id) { public int Id { get; } = id; }")]
+    [Arguments("public partial class Person { private Person() { } public int Id { get; set; } }")]
+    public async Task TypeThatCannotBeCreated_Reports_ADONET006_AndOtherTypesKeepTheirMapper(string declaration)
     {
         var source = $$"""
             using Net.Code.ADONet;
@@ -256,6 +260,110 @@ public class MapFromDataRecordInterfaceTests
         await Assert.That(compilation.GetTypeByMetadataName("My.Namespace.GoodMapper")).IsNotNull();
         await Assert.That(compilation.GetTypeByMetadataName("My.Namespace.Good")!.Interfaces.Select(i => i.Name)).Contains("IMapFromDataRecord");
         await Assert.That(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)).IsEmpty();
+    }
+
+    [Test]
+    public async Task PrivateNestedType_Reports_ADONET006()
+    {
+        var (result, compilation) = Generated.Run("""
+            using Net.Code.ADONet;
+            namespace My.Namespace;
+
+            public partial class Outer
+            {
+                [MapFromDataRecord]
+                private partial record Person(int Id);
+            }
+            """);
+        await Assert.That((await Assert.That(result.Diagnostics).HasSingleItem()).Id).IsEqualTo("ADONET006");
+        await Assert.That(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)).IsEmpty();
+    }
+
+    [Test]
+    public async Task Class_ComputedGetOnlyAndPrivateSetProperties_AreNotMapped()
+    {
+        var (assembly, diagnostics) = Generated.Compile($$"""
+            using Net.Code.ADONet;
+            namespace My.Namespace;
+
+            [MapFromDataRecord]
+            public partial class Person
+            {
+                public int Id { get; set; }
+                public string Name { get; init; } = "";
+                public string Label => Id + Name;
+                public System.Collections.Generic.List<int> Tags { get; } = new();
+                public int Secret { get; private set; }
+                public static int Count { get; set; }
+                public int this[int i] { get => i; set { } }
+            }
+
+            {{Reader}}
+            """);
+        await Assert.That(diagnostics).IsEmpty();
+        var person = assembly.GetType("My.Namespace.Person", throwOnError: true)!;
+        await Assert.That(person.GetProperty("Label")!.GetValue(Generated.Read(assembly, person, Row(1, "Alice")))).IsEqualTo("1Alice");
+    }
+
+    [Test]
+    [Arguments("internal partial record Person(int Id, string Name);")]
+    [Arguments("partial record Person(int Id, string Name);")]
+    [Arguments("internal partial class Person { public int Id { get; set; } public string Name { get; set; } = \"\"; }")]
+    public async Task InternalType_GetsAnInternalMapper(string declaration)
+    {
+        var (assembly, diagnostics) = Generated.Compile($$"""
+            using Net.Code.ADONet;
+            namespace My.Namespace;
+
+            [MapFromDataRecord]
+            {{declaration}}
+
+            {{Reader}}
+            """);
+        await Assert.That(diagnostics).IsEmpty();
+        await Assert.That(assembly.GetType("My.Namespace.PersonMapper", throwOnError: true)!.IsPublic).IsFalse();
+        var person = assembly.GetType("My.Namespace.Person", throwOnError: true)!;
+        await Assert.That(person.GetProperty("Name")!.GetValue(Generated.Read(assembly, person, Row(1, "Alice")))).IsEqualTo("Alice");
+    }
+
+    [Test]
+    public async Task NestedTypesWithTheSameName_GetTheirOwnMapper()
+    {
+        var (assembly, diagnostics) = Generated.Compile($$"""
+            using Net.Code.ADONet;
+            namespace My.Namespace;
+
+            public partial class O1 { [MapFromDataRecord] public partial record Person(int Id); }
+            public partial class O2 { [MapFromDataRecord] public partial record Person(string Name); }
+            public partial class O3 { [MapFromDataRecord] public partial record Other(int Id); }
+
+            {{Reader}}
+            """);
+        await Assert.That(diagnostics).IsEmpty();
+        await Assert.That(assembly.GetType("My.Namespace.O1_PersonMapper")).IsNotNull();
+        await Assert.That(assembly.GetType("My.Namespace.O2_PersonMapper")).IsNotNull();
+        await Assert.That(assembly.GetType("My.Namespace.OtherMapper")).IsNotNull();
+        var person = assembly.GetType("My.Namespace.O2+Person", throwOnError: true)!;
+        await Assert.That(person.GetProperty("Name")!.GetValue(Generated.Read(assembly, person, Row(1, "Alice")))).IsEqualTo("Alice");
+    }
+
+    [Test]
+    public async Task ColumnAttribute_NextToAnotherAttribute_NamesTheColumn()
+    {
+        var (assembly, diagnostics) = Generated.Compile($$"""
+            using System.ComponentModel.DataAnnotations;
+            using System.ComponentModel.DataAnnotations.Schema;
+            using Net.Code.ADONet;
+            namespace My.Namespace;
+
+            [MapFromDataRecord]
+            public partial record Person([property: Key, Column("Id")] int Number);
+
+            {{Reader}}
+            """);
+        await Assert.That(diagnostics).IsEmpty();
+        var person = assembly.GetType("My.Namespace.Person", throwOnError: true)!;
+        await Assert.That(person.GetProperty("Number")!.GetValue(Generated.Read(assembly, person, Row(5, "x")))).IsEqualTo(5);
     }
 
     [Test]

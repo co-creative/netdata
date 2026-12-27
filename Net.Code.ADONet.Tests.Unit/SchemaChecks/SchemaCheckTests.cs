@@ -185,20 +185,10 @@ public class SchemaCheckTests
     }
 
     [Test]
-    public async Task MultiResultSet_FewerResultSetsThanTypes_GivesEmptyCollections()
+    public async Task MultiResultSet_FewerResultSetsThanTypes_OnAReaderThatKeepsItsLastResult_Throws()
     {
-        // no result set at all (FieldCount 0) is not checked: there is nothing to read
-        using var db = Sqlite();
-        var (products, lines) = db.Sql("SELECT Id, Name FROM Product ORDER BY Id").AsMultiResultSet<Product, OrderLine>();
-        await Assert.That(products.Count).IsEqualTo(2);
-        await Assert.That(lines).IsEmpty();
-    }
-
-    [Test]
-    public async Task MultiResultSet_FewerResultSetsThanTypes_OnAReaderThatKeepsItsLastResult()
-    {
-        // DataTableReader stays on its last table when NextResult() returns false: the missing result set must
-        // not be checked against that table
+        // DataTableReader stays on its last table when NextResult() returns false: that table must not be read, or
+        // checked, again for the next type
         DataTable Products()
         {
             var products = Table(("Id", typeof(int)), ("Name", typeof(string)));
@@ -206,14 +196,8 @@ public class SchemaCheckTests
             return products;
         }
 
-        var (products, lines) = Command("SELECT", Products()).AsMultiResultSet<Product, OrderLine>();
-        await Assert.That(products).HasSingleItem();
-        await Assert.That(lines).IsEmpty();
-
-        var (products2, lines2, more) = await Command("SELECT", Products()).AsMultiResultSetAsync<Product, OrderLine, OrderLine>();
-        await Assert.That(products2).HasSingleItem();
-        await Assert.That(lines2).IsEmpty();
-        await Assert.That(more).IsEmpty();
+        await Assert.That(() => Command("SELECT", Products()).AsMultiResultSet<Product, Product>()).ThrowsExactly<InvalidOperationException>();
+        await Assert.That(() => Command("SELECT", Products()).AsMultiResultSetAsync<Product, Product, Product>()).ThrowsExactly<InvalidOperationException>();
     }
 
     [Test]

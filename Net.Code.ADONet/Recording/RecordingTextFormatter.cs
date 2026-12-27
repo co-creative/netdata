@@ -25,8 +25,18 @@ internal static class RecordingTextFormatter
     private static void AppendEntry(StringBuilder sb, RecordedCommand entry, RecordingOptions options)
     {
         // header: #sequence kind CommandType [(n commands)]: outcome
-        sb.Append('#').Append(entry.Sequence.ToString(Invariant)).Append(' ').Append(KindText(entry.Kind))
-          .Append(' ').Append(CommandTypeText(entry.CommandType));
+        sb.Append('#').Append(entry.Sequence.ToString(Invariant)).Append(' ').Append(KindText(entry.Kind));
+        if (entry.IsTransaction)
+        {
+            // no command: #sequence kind [(isolation level)]: outcome
+            if (entry.IsolationLevel != IsolationLevel.Unspecified)
+                sb.Append(" (").Append(entry.IsolationLevel.ToString()).Append(')');
+            sb.Append(": ");
+            AppendOutcome(sb, entry, options);
+            sb.Append('\n');
+            return;
+        }
+        sb.Append(' ').Append(CommandTypeText(entry.CommandType));
         if (entry.Kind == RecordedCommandKind.Batch)
         {
             var count = entry.CommandCount;
@@ -79,6 +89,11 @@ internal static class RecordingTextFormatter
                 break;
             case RecordedCommandKind.Scalar:
                 sb.Append("value ").Append(ValueText(entry, null, entry.ScalarValue, options));
+                break;
+            case RecordedCommandKind.BeginTransaction:
+            case RecordedCommandKind.Commit:
+            case RecordedCommandKind.Rollback:
+                sb.Append("completed");
                 break;
             case RecordedCommandKind.BulkCopy:
                 sb.Append("rows copied ").Append(CountText(entry.RowsAffected));
@@ -140,6 +155,9 @@ internal static class RecordingTextFormatter
         RecordedCommandKind.NonQuery => "non-query",
         RecordedCommandKind.Batch => "batch",
         RecordedCommandKind.BulkCopy => "bulk-copy",
+        RecordedCommandKind.BeginTransaction => "begin-transaction",
+        RecordedCommandKind.Commit => "commit",
+        RecordedCommandKind.Rollback => "rollback",
         _ => ((int)kind).ToString(Invariant)
     };
 

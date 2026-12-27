@@ -13,3 +13,27 @@ public static class DBNullHelper
     /// <param name="o">The value.</param>
     public static object ToDb(object? o) => IsNull(o) ? DBNull.Value : o!;
 }
+
+/// <summary>
+/// A null whose type is known from the property it comes from. Providers infer the type of a parameter from its value;
+/// for a null they guess text, which SQL Server does not convert to varbinary.
+/// </summary>
+internal static class TypedNull
+{
+    /// <summary>The parameter value for a null <c>byte[]</c> property.</summary>
+    public static readonly object Binary = new();
+
+    /// <summary>The value, or <see cref="Binary"/> when it is a null of type <c>byte[]</c>.</summary>
+    public static object? Of(object? value, Type? type) => value is null && type == typeof(byte[]) ? Binary : value;
+
+    /// <summary>Sets the value of a parameter, and the type of a typed null.</summary>
+    public static void SetValue(IDataParameter parameter, object? value)
+    {
+        if (ReferenceEquals(value, Binary))
+        {
+            parameter.DbType = DbType.Binary;
+            value = null;
+        }
+        parameter.Value = DBNullHelper.ToDb(value);
+    }
+}

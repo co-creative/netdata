@@ -70,7 +70,8 @@ internal static class QueryFactory<T>
     private static IEnumerable<IEnumerable<(string name, object? value)>> ParameterSets(IEnumerable<T> items, string[] names)
     {
         var getters = FastReflection<T>.Instance.GetGettersForType();
-        return items.Select(item => names.Select(name => (name, getters[name](item))));
+        var types = Properties.ToDictionary(p => p.Name, p => p.Type);
+        return items.Select(item => names.Select(name => (name, TypedNull.Of(getters[name](item), types[name]))));
     }
 
     static MyPropertyInfo[] GetKeyProperties()
@@ -119,7 +120,9 @@ internal static class QueryFactory<T>
     internal static string SELECTALL(MappingConvention convention) => Get(convention).SelectAll;
     internal static string SELECTONE(MappingConvention convention) => Get(convention).Select;
     internal static string INSERT(MappingConvention convention) => Get(convention).Insert;
-    internal static string UPDATE(MappingConvention convention) => Get(convention).Update;
+    internal static string UPDATE(MappingConvention convention) => NonKeyProperties.Any()
+        ? Get(convention).Update
+        : throw new InvalidOperationException($"{typeof(T).Name} has only key properties, so there is nothing to update.");
     internal static string DELETE(MappingConvention convention) => Get(convention).Delete;
     internal static string COUNT(MappingConvention convention) => Get(convention).Count;
 

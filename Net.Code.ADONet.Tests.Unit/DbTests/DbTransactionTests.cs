@@ -336,6 +336,29 @@ public class DbTransactionTests
         await Assert.That(command.Command.Transaction).IsSameReferenceAs(next.Transaction);
     }
 
+    // SQL Server ends a transaction after some errors, and SqlClient then sets its Connection to null, as
+    // Microsoft.Data.Sqlite does for a commit on the provider's object.
+    [Test]
+    public async Task A_transaction_that_ended_outside_its_scope_fails_every_command_until_the_scope_is_disposed()
+    {
+        using var db = Sqlite();
+        var built = db.Sql("INSERT INTO TransactionItem VALUES (1, 'a')");
+        var tx = db.BeginTransaction();
+        tx.Transaction.Rollback();
+
+        var e = await Assert.That(() => built.AsNonQuery()).ThrowsExactly<InvalidOperationException>();
+        await Assert.That(e!.Message).Contains("Dispose the scope");
+        await Assert.That(() => db.Execute("INSERT INTO TransactionItem VALUES (2, 'b')")).ThrowsExactly<InvalidOperationException>();
+        await Assert.That(() => db.Sql("SELECT 1").AsScalarAsync<int>()).ThrowsExactly<InvalidOperationException>();
+        await Assert.That(() => db.Insert([new TransactionItem(3, "c")])).ThrowsExactly<InvalidOperationException>();
+        await Assert.That(() => db.BeginTransaction()).ThrowsExactly<InvalidOperationException>();
+
+        tx.Dispose();
+        await Assert.That(Count(db)).IsEqualTo(0);
+        using var next = db.BeginTransaction();
+        await Assert.That(db.TransactionFor(null)).IsSameReferenceAs(next.Transaction);
+    }
+
     [Test]
     public async Task An_ended_scope_does_not_end_the_next_transaction()
     {

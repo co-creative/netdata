@@ -145,7 +145,7 @@ namespace Net.Code.ADONet.Tests.Unit
         {
             var command = PrepareCommand();
 
-            var data = Person.GetMultiResultSet();
+            var data = Person.GetMultiResultSet().Concat(Enumerable.Repeat(Array.Empty<Person>(), 1)).ToList();
 
             command.SetMultiResultSet(data);
             var commandBuilder = new CommandBuilder(command, DbConfig.Default);
@@ -159,7 +159,7 @@ namespace Net.Code.ADONet.Tests.Unit
         {
             var command = PrepareCommand();
 
-            var data = Person.GetMultiResultSet();
+            var data = Person.GetMultiResultSet().Concat(Enumerable.Repeat(Array.Empty<Person>(), 2)).ToList();
 
             command.SetMultiResultSet(data);
             var commandBuilder = new CommandBuilder(command, DbConfig.Default);

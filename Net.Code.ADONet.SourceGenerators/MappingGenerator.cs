@@ -18,7 +18,7 @@ namespace Net.Code.ADONet.SourceGenerators
                 )
                 .Where(t => t is not null)
                 .Collect()
-                .SelectMany((x, _) => x.Distinct());
+                .SelectMany((mappers, _) => WithMapperNames(mappers));
 
             // IMapFromDataRecord<T> has a static abstract member: implement it only where the runtime, the
             // language version and the referenced library support it. Elsewhere only <Type>Mapper is generated.
@@ -27,11 +27,19 @@ namespace Net.Code.ADONet.SourceGenerators
                 && compilation is CSharpCompilation { LanguageVersion: >= LanguageVersion.CSharp11 }
                 && compilation.GetTypeByMetadataName(InterfaceName) is not null);
 
-            context.RegisterSourceOutput(types.Combine(implementsInterface), (spc, pair) => GenerateCode(spc, pair.Left, pair.Right));
+            context.RegisterSourceOutput(types.Combine(implementsInterface), (spc, pair) => GenerateCode(spc, pair.Left.Mapper, pair.Left.MapperName, pair.Right));
         }
 
         const string InterfaceName = "Net.Code.ADONet.IMapFromDataRecord`1";
 
+
+        // Nested types with the same name in different types of one namespace would share one <Type>Mapper class.
+        private static IEnumerable<(MapperInfo Mapper, string MapperName)> WithMapperNames(IEnumerable<MapperInfo> mappers)
+            => from mapper in mappers
+               group mapper by (mapper.Namespace, mapper.Name) into sameName
+               let clash = sameName.Count(m => m.Unsupported is null) > 1
+               from mapper in sameName
+               select (mapper, clash ? mapper.QualifiedMapperName : mapper.MapperName);
 
         private static MapperInfo GetMapperInfo(
             GeneratorAttributeSyntaxContext context,
@@ -58,23 +66,23 @@ namespace Net.Code.ADONet.SourceGenerators
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true);
 
-        internal static readonly DiagnosticDescriptor UnsupportedRecord = new(
+        internal static readonly DiagnosticDescriptor UnsupportedType = new(
             id: "ADONET006",
-            title: "Record cannot be created through its constructor",
-            messageFormat: "Record '{0}' does not have one constructor whose parameters are its init-only properties; no mapper is generated for it. Declare every mapped property as a constructor parameter of '{0}' itself, or make it a class with settable properties.",
+            title: "Type cannot be created by a mapper",
+            messageFormat: "No mapper is generated for '{0}': {1}",
             category: "Net.Code.ADONet",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
-        private static void GenerateCode(SourceProductionContext context, MapperInfo mapper, bool implementsInterface)
+        private static void GenerateCode(SourceProductionContext context, MapperInfo mapper, string mapperName, bool implementsInterface)
         {
-            if (mapper.Properties is not { } properties)
+            if (mapper.Unsupported is { } reason)
             {
-                context.ReportDiagnostic(Diagnostic.Create(UnsupportedRecord, mapper.Location, mapper.Name));
+                context.ReportDiagnostic(Diagnostic.Create(UnsupportedType, mapper.Location, mapper.Name, reason));
                 return;
             }
 
-            var unsupported = properties.Where(p => p.Getter is null).ToList();
+            var unsupported = mapper.Properties.Where(p => p.Getter is null).ToList();
             foreach (var p in unsupported)
             {
                 context.ReportDiagnostic(Diagnostic.Create(UnsupportedPropertyType, p.Location, p.Name, p.TypeName, mapper.Name));
@@ -86,7 +94,7 @@ namespace Net.Code.ADONet.SourceGenerators
                 context.ReportDiagnostic(Diagnostic.Create(NotPartial, notPartial.Location, notPartial.Name, mapper.Name));
             }
 
-            var result = SourceGenerationHelper.GenerateExtensionClass(mapper, properties, implementsInterface && mapper.NotPartial is null);
+            var result = SourceGenerationHelper.GenerateExtensionClass(mapper, mapperName, implementsInterface && mapper.NotPartial is null);
             context.AddSource(result.HintName, result.Text);
         }
     }

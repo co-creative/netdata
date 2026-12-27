@@ -37,6 +37,13 @@ public class DbConfig(Action<IDbCommand> prepareCommand, MappingConvention mappi
     public bool CheckColumnTypes { get; init; } = true;
 
     /// <summary>
+    /// Whether the generic read methods accept a numeric column that does not always fit the property, such as a
+    /// <c>long</c> column for an <c>int</c> property. False, except for <see cref="Oracle"/>: it has one numeric type,
+    /// NUMBER, and reports a .NET type by its precision, so a wider type says nothing about the values.
+    /// </summary>
+    public bool AllowNarrowingConversions { get; init; }
+
+    /// <summary>
     /// The configuration for a provider, by the full name of its factory or data source type:
     /// <see cref="Oracle"/>, <see cref="PostGreSQL"/>, <see cref="DB2"/>, <see cref="SQLite"/>
     /// (Microsoft.Data.Sqlite and System.Data.SQLite), or else <see cref="Default"/>.
@@ -65,7 +72,8 @@ public class DbConfig(Action<IDbCommand> prepareCommand, MappingConvention mappi
         = new(
             SetBindByName,
             new MappingConvention(StringExtensions.ToUpperWithUnderscores, StringExtensions.ToPascalCase, ':')
-            );
+            )
+        { AllowNarrowingConversions = true };
     /// <summary>IBM DB2: maps PascalCase properties to UPPER_CASE columns, prefix '@'.</summary>
     public static readonly DbConfig DB2
         = new(

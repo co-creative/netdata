@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 
 using Net.Code.ADONet;
 using Net.Code.ADONet.Tests.Integration.Data;
+using Net.Code.ADONet.Tests.Integration.Databases;
 
 
 namespace IntegrationTests
@@ -45,6 +46,23 @@ namespace IntegrationTests
                 await tx.CommitAsync();
             }
             await Assert.That(await _testHelper.GetCountOfPeopleAsync()).IsEqualTo(before + 2 + bulk.Length);
+        }
+
+        // SQL Server ends the transaction itself; the rest of the unit of work must not run outside it.
+        [Test]
+        public async Task Transaction_EndedByTheServer_FailsLaterCommands()
+        {
+            if (_testHelper.Target is not SqlServerDb) return;
+            var db = _testHelper.Db;
+            var before = _testHelper.GetCountOfPeople();
+            using (db.BeginTransaction())
+            {
+                _testHelper.Insert(people: FakeData.People.List(3));
+                await Assert.That(() => db.Execute("SET XACT_ABORT ON; SELECT 1 / 0")).Throws<System.Data.Common.DbException>();
+                await Assert.That(() => _testHelper.GetCountOfPeople()).ThrowsExactly<System.InvalidOperationException>();
+            }
+            db.Execute("SET XACT_ABORT OFF");
+            await Assert.That(_testHelper.GetCountOfPeople()).IsEqualTo(before);
         }
 
         // design D1: once the scope ends the transaction, the Db no longer attaches it, also on providers that keep

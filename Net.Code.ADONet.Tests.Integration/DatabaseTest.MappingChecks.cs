@@ -22,6 +22,19 @@ namespace Net.Code.ADONet.Tests.Integration.Data
 
     [MapFromDataRecord]
     public partial record MappingCheckPrice(int Id, decimal? Price);
+
+    /// <summary>The columns Id (int) and Small (smallint), and Single (real), in wider types.</summary>
+    [MapFromDataRecord]
+    public partial record MappingCheckWider(long Id, int? Small, double? Single);
+
+    [MapFromDataRecord]
+    public partial record MappingCheckDecimal(decimal Id, decimal? Small);
+
+    [MapFromDataRecord]
+    public partial record MappingCheckNarrower(int? Quantity);
+
+    /// <summary>One-word names, the same in every naming convention.</summary>
+    public record Attachment(int Id, byte[]? Data);
 }
 
 namespace IntegrationTests
@@ -101,6 +114,50 @@ namespace IntegrationTests
                     await Assert.That(mismatch.PropertyType).IsEqualTo(typeof(decimal));
                 }
             });
+        }
+
+        [Test]
+        public async Task MappingCheck_WiderNumericProperties_AreRead()
+        {
+            await WithMappingCheckTable(async (db, _) =>
+            {
+                db.Execute("UPDATE MappingCheck SET Small = 12, Single = 0.5");
+                await Assert.That(db.Sql("SELECT Id, Small, Single FROM MappingCheck").Single<MappingCheckWider>()).IsEqualTo(new MappingCheckWider(1, 12, 0.5));
+                await Assert.That(db.Sql("SELECT Id, Small FROM MappingCheck").Single<MappingCheckDecimal>()).IsEqualTo(new MappingCheckDecimal(1, 12));
+            });
+        }
+
+        [Test]
+        public async Task MappingCheck_NarrowerNumericProperty_FailsBeforeTheFirstRow_ExceptOnOracleAndSqlite()
+        {
+            await WithMappingCheckTable(async (db, isSqlite) =>
+            {
+                const string sql = "SELECT Quantity FROM MappingCheck WHERE 1 = 0";
+                if (isSqlite || _testHelper.Target is OracleDb)
+                    await Assert.That(db.Sql(sql).AsEnumerable<MappingCheckNarrower>()).IsEmpty();
+                else
+                    await Assert.That(() => db.Sql(sql).AsEnumerable<MappingCheckNarrower>().ToList()).ThrowsExactly<MappingException>();
+            });
+        }
+
+        [Test]
+        public async Task Update_ReturnsTheRowCount_AndWritesANullByteArray()
+        {
+            var db = _testHelper.Db;
+            var binary = _testHelper.Target switch { OracleDb => "RAW(100)", PostgreSqlDb => "BYTEA", SqlServerDb or MySqlDb => "VARBINARY(100)", _ => "BLOB" };
+            db.Execute($"CREATE TABLE Attachment (Id INT NOT NULL, Data {binary})");
+            try
+            {
+                db.Insert([new Attachment(1, null)]);
+                await Assert.That(db.Update([new Attachment(1, [1, 2]), new Attachment(2, [3])])).IsEqualTo(1);
+                await Assert.That(db.SelectOne<Attachment>(1)!.Data!).IsEquivalentTo(new byte[] { 1, 2 });
+                await Assert.That(await db.UpdateAsync([new Attachment(1, null)])).IsEqualTo(1);
+                await Assert.That(db.SelectOne<Attachment>(1)!.Data).IsNull();
+            }
+            finally
+            {
+                db.Execute("DROP TABLE Attachment");
+            }
         }
 
         [Test]

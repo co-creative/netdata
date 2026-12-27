@@ -89,7 +89,8 @@ public class SqliteConfigTests
     {
         using var db = Sqlite(new DbConfig(_ => { }, MappingConvention.Default));
         var e = (await Assert.That(() => db.Sql("SELECT Id, Value FROM Amount").AsEnumerable<Amount>().ToList()).ThrowsExactly<MappingException>())!;
-        await Assert.That((await Assert.That(e.TypeMismatches).HasSingleItem()).Column).IsEqualTo("Value");
+        // SQLite reports every integer as long, which might not fit the int property
+        await Assert.That(e.TypeMismatches.Select(m => m.Column)).IsEquivalentTo(["Id", "Value"], CollectionOrdering.Matching);
     }
 
     [Test]

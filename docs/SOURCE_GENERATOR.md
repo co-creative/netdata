@@ -40,11 +40,11 @@ partial record Product : IMapFromDataRecord<Product>
 
 The interface is implemented explicitly, so `Product` gets no new public member, and a `Map` method of your own does not clash with it. `ProductMapper.ToProduct` can be passed as a mapping function, `AsEnumerable(ProductMapper.ToProduct)`, and `record.ToProduct()` works inside your own reader loop. The method looks up the column ordinals by name for every row, so it does not depend on the column order and stays correct when one type is read by different queries.
 
-A record is created through its constructor, which must take every init-only property (error `ADONET006` otherwise); a class through its parameterless constructor and property setters.
+A record is created through its constructor, which must take every init-only property; a class through its parameterless constructor and property setters. Properties of a class that the generated code cannot set (computed, get-only, private setter, static) are not mapped. A type that a mapper cannot create is error [`ADONET006`](ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper).
 
 `Columns` describes the columns `Map` reads, in the same order: one `MappedColumn(Name, Type, Nullable)` per property, with the column name after `[Column]` and the naming convention, the property type without `Nullable<>`, and whether the property accepts `NULL`. For `Product` above it holds `("Id", typeof(int), false)`, `("Name", typeof(string), false)`, `("Price", typeof(decimal), false)` and `("Discontinued", typeof(bool), false)`. The read methods check it against the result before the first row; see [Checking the result](MAPPING.md#checking-the-result).
 
-The generated `ProductMapper` is `public`, so the type must be `public` too.
+The generated `ProductMapper` is `public`, or `internal` when the type is. When types in one namespace have the same name, because they are nested in different types, their mappers are named after the containing types too: `Orders.Line` gets `Orders_LineMapper`.
 
 ## `partial` and ADONET002
 
@@ -93,7 +93,7 @@ A property of any other type is reported as error `ADONET001`, and no mapper is 
 |---|---|---|
 | `ADONET001` | Error | A property has a type the generator cannot read; no mapper is generated. |
 | `ADONET002` | Warning | The type, or a type that contains it, is not `partial`; the mapper is generated, the interface is not. |
-| `ADONET006` | Error | A record does not have one constructor that takes its init-only properties; no mapper is generated. |
+| `ADONET006` | Error | A mapper cannot create the type; no mapper is generated. |
 
 The analyzer in the same package also checks constant SQL against the parameters and the target type of the call (`ADONET003` to `ADONET005`). [Analyzer warnings](ANALYZERS.md) describes every diagnostic, with an example and the fix.
 

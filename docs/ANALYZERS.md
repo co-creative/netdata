@@ -9,7 +9,7 @@ The package includes a source generator and an analyzer. They report these diagn
 | [`ADONET003`](#adonet003-sql-parameter-is-not-supplied) | Warning | The SQL uses a parameter that the call does not supply. |
 | [`ADONET004`](#adonet004-supplied-parameter-is-not-used) | Warning | The call supplies a parameter that the SQL does not use. |
 | [`ADONET005`](#adonet005-mapped-column-is-not-selected) | Warning | The `SELECT` list does not return a column that the target type maps. |
-| [`ADONET006`](#adonet006-record-cannot-be-created-through-its-constructor) | Error | A `[MapFromDataRecord]` record does not have one constructor that takes its init-only properties. |
+| [`ADONET006`](#adonet006-type-cannot-be-created-by-a-mapper) | Error | A mapper cannot create the `[MapFromDataRecord]` type, for example a record without a constructor for its properties. |
 
 ## ADONET001: unsupported property type
 
@@ -36,9 +36,9 @@ public static class Queries // ADONET002: Queries is not partial
 
 Fix: declare the type and every type that contains it `partial`. See [`partial` and ADONET002](SOURCE_GENERATOR.md#partial-and-adonet002).
 
-## ADONET006: record cannot be created through its constructor
+## ADONET006: type cannot be created by a mapper
 
-A record is created through its constructor, so it needs exactly one whose parameters are its init-only properties, by name and type. A record with init-only properties and no such constructor, or one that passes a property on to a base record, gets no mapper. Other types are not affected.
+No mapper is generated for the type, and the message says why. Other types are not affected.
 
 ```csharp fragment
 [MapFromDataRecord]
@@ -49,7 +49,15 @@ public partial record Product // ADONET006
 }
 ```
 
-Fix: declare every property in the record's own parameter list, `record Product(int Id, string Name)`, or make it a class with settable properties, or read the type with your own mapping function.
+| Type | Fix |
+|---|---|
+| A record without exactly one constructor whose parameters are its init-only properties, by name and type: a non-positional record as above, or one that passes a property on to a base record | Declare every property in the record's own parameter list, `record Product(int Id, string Name)`, or make it a class with settable properties. |
+| A class without an accessible constructor without parameters | Add one, or make it a record. |
+| An abstract type | Mark the types that derive from it. |
+| A generic type, or one inside a generic type | Use a type without type parameters. |
+| A private, protected or file-local type | Make it `public` or `internal`. |
+
+For any of them, you can also read the rows with your own mapping function.
 
 ## SQL checks
 

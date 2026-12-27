@@ -45,6 +45,8 @@ Because the hook sets a provider property, the CRUD helpers do not use `DbBatch`
 
 ## Your own configuration
 
+Set `AllowNarrowingConversions = true` for a provider that, like Oracle, does not report useful numeric types; see [Numbers](MAPPING.md#numbers).
+
 Construct a `DbConfig` with a command hook and a `MappingConvention`, and pass it with a connection or a data source:
 
 ```csharp

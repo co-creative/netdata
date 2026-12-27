@@ -48,11 +48,17 @@ record Item([property: Key] int Id, string Name);
 
 `BeginTransaction` returns an `IDbTransactionScope`. Commit or roll back through it, and dispose it: disposing a scope that was neither committed nor rolled back rolls the transaction back. Pass an isolation level to choose one other than the provider's default: `db.BeginTransaction(IsolationLevel.Serializable)`.
 
-`scope.Transaction` is the provider's own transaction (`SqlTransaction`, `NpgsqlTransaction`, ...), for code that works on `db.Connection` directly, such as Dapper or a provider-specific API. Don't commit or roll it back yourself: end the transaction through the scope. Npgsql and MySqlConnector don't show that a transaction committed directly has ended, so the `Db` would keep giving it to commands, and those fail.
+`scope.Transaction` is the provider's own transaction (`SqlTransaction`, `NpgsqlTransaction`, ...), for code that works on `db.Connection` directly, such as Dapper or a provider-specific API. Don't commit or roll it back yourself: end the transaction through the scope. Commands fail after a transaction was ended directly, until you dispose the scope.
 
 A query runs when it executes, not when it is built: a deferred result such as `AsEnumerable()` that is enumerated after the commit reads outside the transaction.
 
 A `Db` has one transaction at a time: `BeginTransaction` throws `InvalidOperationException` while the previous one has not been committed, rolled back or disposed. A command given a different transaction with `InTransaction` (or a CRUD helper given one) throws `InvalidOperationException` too, without running; passing the `Db`'s own transaction is allowed.
+
+### When the database ends the transaction
+
+SQL Server rolls the whole transaction back after some errors: any run-time error with `SET XACT_ABORT ON`, and being chosen as the victim of a deadlock. If your code catches that error and goes on, the rest of the work would run outside the transaction and be committed by itself. So every command of the `Db` throws `InvalidOperationException` until you dispose the scope. Let the exception leave the `using` block, and start the whole unit of work again.
+
+PostgreSQL rejects commands itself after an error in a transaction, and Oracle only rolls back the statement that failed. MySQL also rolls back the transaction of a deadlock victim, but its providers do not show it: do not catch a deadlock (error 1213) inside the transaction there.
 
 ## A transaction on the connection
 

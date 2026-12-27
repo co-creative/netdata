@@ -36,31 +36,35 @@ public static class DbExtensions
         /// </summary>
         [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
         [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public ValueTask InsertAsync<T>(IEnumerable<T> items, DbTransaction? transaction, CancellationToken cancellationToken = default) => DoAsync(db, QueryFactory<T>.INSERT(db.MappingConvention), QueryFactory<T>.InsertParameters(items), transaction, cancellationToken);
+        public async ValueTask InsertAsync<T>(IEnumerable<T> items, DbTransaction? transaction, CancellationToken cancellationToken = default) => await DoAsync(db, QueryFactory<T>.INSERT(db.MappingConvention), QueryFactory<T>.InsertParameters(items), transaction, cancellationToken).ConfigureAwait(false);
         /// <summary>
         /// Update a list of items. When the provider supports it, the statements are sent in batches.
         /// </summary>
+        /// <returns>The number of rows updated, as the provider counts them; -1 when it does not report a count.</returns>
         [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
         [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public void Update<T>(IEnumerable<T> items) => db.Update(items, null);
+        public int Update<T>(IEnumerable<T> items) => db.Update(items, null);
         /// <summary>
         /// Update a list of items in the given transaction (on the Db's connection), or without one when it is null.
         /// </summary>
+        /// <returns>The number of rows updated, as the provider counts them; -1 when it does not report a count.</returns>
         [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
         [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public void Update<T>(IEnumerable<T> items, DbTransaction? transaction) => Do(db, QueryFactory<T>.UPDATE(db.MappingConvention), QueryFactory<T>.UpdateParameters(items), transaction);
+        public int Update<T>(IEnumerable<T> items, DbTransaction? transaction) => Do(db, QueryFactory<T>.UPDATE(db.MappingConvention), QueryFactory<T>.UpdateParameters(items), transaction);
         /// <summary>
         /// Update a list of items. When the provider supports it, the statements are sent in batches.
         /// </summary>
+        /// <returns>The number of rows updated, as the provider counts them; -1 when it does not report a count.</returns>
         [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
         [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public ValueTask UpdateAsync<T>(IEnumerable<T> items, CancellationToken cancellationToken = default) => db.UpdateAsync(items, null, cancellationToken);
+        public ValueTask<int> UpdateAsync<T>(IEnumerable<T> items, CancellationToken cancellationToken = default) => db.UpdateAsync(items, null, cancellationToken);
         /// <summary>
         /// Update a list of items in the given transaction (on the Db's connection), or without one when it is null.
         /// </summary>
+        /// <returns>The number of rows updated, as the provider counts them; -1 when it does not report a count.</returns>
         [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
         [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public ValueTask UpdateAsync<T>(IEnumerable<T> items, DbTransaction? transaction, CancellationToken cancellationToken = default) => DoAsync(db, QueryFactory<T>.UPDATE(db.MappingConvention), QueryFactory<T>.UpdateParameters(items), transaction, cancellationToken);
+        public ValueTask<int> UpdateAsync<T>(IEnumerable<T> items, DbTransaction? transaction, CancellationToken cancellationToken = default) => DoAsync(db, QueryFactory<T>.UPDATE(db.MappingConvention), QueryFactory<T>.UpdateParameters(items), transaction, cancellationToken);
 
         /// <summary>
         /// Select all items from a table
@@ -176,35 +180,37 @@ public static class DbExtensions
     private static CommandBuilder InTransactionOrNot(this CommandBuilder commandBuilder, DbTransaction? transaction)
         => transaction is null ? commandBuilder : commandBuilder.InTransaction(transaction);
 
-    private static void Do(IDb db, string query, IEnumerable<IEnumerable<(string name, object? value)>> parameterSets, DbTransaction? transaction)
+    private static int Do(IDb db, string query, IEnumerable<IEnumerable<(string name, object? value)>> parameterSets, DbTransaction? transaction)
     {
         if (db is Db concrete)
         {
-            concrete.ExecuteForEach(query, parameterSets, transaction);
-            return;
+            return concrete.ExecuteForEach(query, parameterSets, transaction);
         }
         using var commandBuilder = db.Sql(query).InTransactionOrNot(transaction);
+        var total = 0;
         foreach (var parameters in parameterSets)
         {
             foreach (var (name, value) in parameters)
                 commandBuilder.WithParameter(name, value);
-            commandBuilder.AsNonQuery();
+            total = Db.AddRowCount(total, commandBuilder.AsNonQuery());
         }
+        return total;
     }
 
-    private static async ValueTask DoAsync(IDb db, string query, IEnumerable<IEnumerable<(string name, object? value)>> parameterSets, DbTransaction? transaction, CancellationToken cancellationToken)
+    private static async ValueTask<int> DoAsync(IDb db, string query, IEnumerable<IEnumerable<(string name, object? value)>> parameterSets, DbTransaction? transaction, CancellationToken cancellationToken)
     {
         if (db is Db concrete)
         {
-            await concrete.ExecuteForEachAsync(query, parameterSets, transaction, cancellationToken).ConfigureAwait(false);
-            return;
+            return await concrete.ExecuteForEachAsync(query, parameterSets, transaction, cancellationToken).ConfigureAwait(false);
         }
         using var commandBuilder = db.Sql(query).InTransactionOrNot(transaction);
+        var total = 0;
         foreach (var parameters in parameterSets)
         {
             foreach (var (name, value) in parameters)
                 commandBuilder.WithParameter(name, value);
-            await commandBuilder.AsNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            total = Db.AddRowCount(total, await commandBuilder.AsNonQueryAsync(cancellationToken).ConfigureAwait(false));
         }
+        return total;
     }
 }

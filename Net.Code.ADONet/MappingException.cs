@@ -50,7 +50,8 @@ public sealed class MappingException : InvalidOperationException
             sb.AppendLine().Append("- column '").Append(column).Append("' is missing");
         foreach (var m in typeMismatches)
             sb.AppendLine().Append("- column '").Append(m.Column).Append("' is ").Append(MappingValidation.DisplayName(m.FieldType))
-              .Append(", which cannot be read into ").Append(MappingValidation.DisplayName(m.PropertyType));
+              .Append(", which cannot be read into ").Append(MappingValidation.DisplayName(m.PropertyType))
+              .Append(MappingValidation.IsNarrowing(m.FieldType, m.PropertyType) ? " without the risk of losing data; use a wider property type, or CAST the column in the SQL" : "");
         if (unmappedColumns.Count > 0)
             sb.AppendLine().Append("Result columns that ").Append(targetType.Name).Append(" does not map: ")
               .Append(string.Join(", ", unmappedColumns.Select(c => $"'{c}'"))).Append('.');

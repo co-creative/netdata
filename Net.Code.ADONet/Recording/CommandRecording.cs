@@ -1,7 +1,7 @@
 namespace Net.Code.ADONet;
 
 /// <summary>
-/// The commands a <see cref="Db"/> executed while the recording was active. Dispose it to stop recording; the
+/// The commands a <see cref="Db"/> executed, and the transactions it began and ended, while the recording was active. Dispose it to stop recording; the
 /// entries recorded so far stay readable. Meant for tests: it keeps every command in memory.
 /// </summary>
 public sealed class CommandRecording : IDisposable
@@ -36,7 +36,8 @@ public sealed class CommandRecording : IDisposable
     /// The recording as stable text for approval and snapshot tests: per entry a header line
     /// (<c>#sequence kind CommandType: outcome</c>), the command text and one line per parameter
     /// (<c>name (DbType, direction) = value</c>); entries separated by an empty line. Invariant culture,
-    /// <c>\n</c> line endings, no elapsed times.
+    /// <c>\n</c> line endings, no elapsed times. The begin and the end of a transaction are a header line only
+    /// (<c>#sequence commit: completed</c>).
     /// </summary>
     public string ToText() => RecordingTextFormatter.Format(Commands, Options);
 
@@ -70,6 +71,10 @@ public sealed class CommandRecording : IDisposable
     /// <summary>Starts a bulk copy entry; complete it with <c>CompleteNonQuery(rowCount)</c>. Null when the recording is disposed.</summary>
     internal RecordedCommand? BeginBulkCopy(string table, IReadOnlyList<string> columns)
         => Add(sequence => RecordedCommand.BulkCopy(sequence, table, columns));
+
+    /// <summary>Starts an entry for the begin or the end of a transaction; null when the recording is disposed.</summary>
+    internal RecordedCommand? BeginTransactionEntry(RecordedCommandKind kind, IsolationLevel isolationLevel = IsolationLevel.Unspecified)
+        => Add(sequence => RecordedCommand.Transaction(sequence, kind, isolationLevel));
 
     private RecordedCommand? Add(Func<int, RecordedCommand> create)
     {

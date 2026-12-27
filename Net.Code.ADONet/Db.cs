@@ -174,21 +174,16 @@ public class Db : IDb
     /// <inheritdoc/>
     public string ConnectionString => _connection.ConnectionString;
 
-    // The transaction begun through this Db. It ends when it is committed, rolled back or disposed through its
-    // scope. A transaction committed directly on the provider's object is also noticed where ADO.NET then sets its
-    // Connection to null (SqlClient, Oracle, SQLite); Npgsql and MySqlConnector keep it.
+    // The transaction begun through this Db. It ends when it is committed, rolled back or disposed through its scope.
     private DbTransactionScope? _scope;
 
-    // Read once per decision: the getter forgets a transaction that has ended.
-    private DbTransaction? ActiveTransaction
-    {
-        get
-        {
-            if (_scope is { } scope && (scope.IsCompleted || HasNoConnection(scope.Transaction)))
-                _scope = null;
-            return _scope?.Transaction;
-        }
-    }
+    // Throws when the transaction ended outside its scope: the server rolled it back after an error (SQL Server with
+    // XACT_ABORT, a deadlock victim), or it was ended on the provider's object. Forgetting it would run the rest of the
+    // unit of work outside a transaction, where every command commits by itself. Noticed where ADO.NET then sets its
+    // Connection to null (SqlClient, Oracle, SQLite); Npgsql and the MySQL providers keep it.
+    private DbTransaction? ActiveTransaction => _scope is { } scope && HasNoConnection(scope.Transaction)
+        ? throw new InvalidOperationException("The transaction begun through this Db has ended, but not through its scope: the database rolled it back after an error, or it was committed or rolled back on the provider's object. Dispose the scope before executing other commands.")
+        : _scope?.Transaction;
 
     // System.Data.SQLite and Npgsql throw ObjectDisposedException from Connection once the transaction is disposed.
     private static bool HasNoConnection(DbTransaction transaction)
@@ -214,7 +209,17 @@ public class Db : IDb
     {
         ThrowIfTransactionActive();
         Connect();
-        return _scope = new DbTransactionScope(this, _connection.BeginTransaction(isolationLevel));
+        var entry = _recording?.BeginTransactionEntry(RecordedCommandKind.BeginTransaction, isolationLevel);
+        try
+        {
+            _scope = new DbTransactionScope(this, _connection.BeginTransaction(isolationLevel));
+            entry?.CompleteTransaction();
+            return _scope;
+        }
+        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        {
+            throw;
+        }
     }
 
     /// <inheritdoc/>
@@ -222,7 +227,17 @@ public class Db : IDb
     {
         ThrowIfTransactionActive();
         await ConnectAsync(cancellationToken).ConfigureAwait(false);
-        return _scope = new DbTransactionScope(this, await _connection.BeginTransactionAsync(isolationLevel, cancellationToken).ConfigureAwait(false));
+        var entry = _recording?.BeginTransactionEntry(RecordedCommandKind.BeginTransaction, isolationLevel);
+        try
+        {
+            _scope = new DbTransactionScope(this, await _connection.BeginTransactionAsync(isolationLevel, cancellationToken).ConfigureAwait(false));
+            entry?.CompleteTransaction();
+            return _scope;
+        }
+        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        {
+            throw;
+        }
     }
 
     private void ThrowIfTransactionActive()
@@ -285,7 +300,8 @@ public class Db : IDb
         Config.PrepareCommand(cmd);
         // Some providers (Microsoft.Data.Sqlite) give a new command the connection's open transaction. When that is
         // this Db's transaction, the builder treats it as attached by the Db, not set with InTransaction.
-        var active = ActiveTransaction;
+        // Not ActiveTransaction, which throws for a transaction that has ended: that is for the execution.
+        var active = _scope?.Transaction;
         var attached = cmd.Transaction is { } transaction && ReferenceEquals(transaction, active) ? transaction : null;
         return new CommandBuilder(cmd, Config, _logger) { LogParameterValues = LogParameterValues, Owner = this, AttachedTransaction = attached }.OfType(commandType).WithCommandText(command);
     }
@@ -299,10 +315,11 @@ public class Db : IDb
     /// <summary>
     /// Executes the same SQL statement once for each parameter set. Uses <see cref="DbBatch"/> when the
     /// provider supports it (one round trip per <paramref name="batchSize"/> statements); otherwise reuses
-    /// a single command.
+    /// a single command. Returns the rows affected, or -1 when the provider does not report them.
     /// </summary>
-    internal void ExecuteForEach(string sql, IEnumerable<IEnumerable<(string name, object? value)>> parameterSets, DbTransaction? transaction = null, int batchSize = DefaultBatchSize)
+    internal int ExecuteForEach(string sql, IEnumerable<IEnumerable<(string name, object? value)>> parameterSets, DbTransaction? transaction = null, int batchSize = DefaultBatchSize)
     {
+        var total = 0;
         if (CanCreateBatch)
         {
             Connect();
@@ -314,13 +331,14 @@ public class Db : IDb
                 {
                     var rowsAffected = batch.ExecuteNonQuery();
                     entry?.CompleteNonQuery(rowsAffected);
+                    total = AddRowCount(total, rowsAffected);
                 }
                 catch (Exception e) when (entry is not null && entry.RecordFailure(e))
                 {
                     throw;
                 }
             }
-            return;
+            return total;
         }
         using var commandBuilder = Sql(sql);
         if (transaction is not null)
@@ -329,13 +347,15 @@ public class Db : IDb
         {
             foreach (var (name, value) in parameters)
                 commandBuilder.WithParameter(name, value);
-            commandBuilder.AsNonQuery();
+            total = AddRowCount(total, commandBuilder.AsNonQuery());
         }
+        return total;
     }
 
     /// <inheritdoc cref="ExecuteForEach"/>
-    internal async Task ExecuteForEachAsync(string sql, IEnumerable<IEnumerable<(string name, object? value)>> parameterSets, DbTransaction? transaction, CancellationToken cancellationToken, int batchSize = DefaultBatchSize)
+    internal async Task<int> ExecuteForEachAsync(string sql, IEnumerable<IEnumerable<(string name, object? value)>> parameterSets, DbTransaction? transaction, CancellationToken cancellationToken, int batchSize = DefaultBatchSize)
     {
+        var total = 0;
         if (CanCreateBatch)
         {
             await ConnectAsync(cancellationToken).ConfigureAwait(false);
@@ -348,13 +368,14 @@ public class Db : IDb
                 {
                     var rowsAffected = await batch.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
                     entry?.CompleteNonQuery(rowsAffected);
+                    total = AddRowCount(total, rowsAffected);
                 }
                 catch (Exception e) when (entry is not null && entry.RecordFailure(e))
                 {
                     throw;
                 }
             }
-            return;
+            return total;
         }
         using var commandBuilder = Sql(sql);
         if (transaction is not null)
@@ -363,11 +384,15 @@ public class Db : IDb
         {
             foreach (var (name, value) in parameters)
                 commandBuilder.WithParameter(name, value);
-            await commandBuilder.AsNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            total = AddRowCount(total, await commandBuilder.AsNonQueryAsync(cancellationToken).ConfigureAwait(false));
         }
+        return total;
     }
 
     internal const int DefaultBatchSize = 100;
+
+    // -1 is "no count" (SQL Server with SET NOCOUNT ON), and stays so for the whole operation
+    internal static int AddRowCount(int total, int rowsAffected) => total < 0 || rowsAffected < 0 ? -1 : total + rowsAffected;
 
     // one entry per DbBatch sent, with the parameters of each of its commands
     private RecordedCommand? BeginBatch(DbBatch batch, string sql)
@@ -393,7 +418,7 @@ public class Db : IDb
                         ? batchCommand.CreateParameter()
                         : (parameterFactory ??= _connection.CreateCommand()).CreateParameter();
                     p.ParameterName = name;
-                    p.Value = DBNullHelper.ToDb(value);
+                    TypedNull.SetValue(p, value);
                     batchCommand.Parameters.Add(p);
                 }
                 batch.BatchCommands.Add(batchCommand);

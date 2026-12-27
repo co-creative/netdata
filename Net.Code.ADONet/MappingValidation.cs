@@ -22,7 +22,11 @@ internal static class MappingValidation
     /// for the reflection mapping: the convention's FromDb, which matches a column by its .NET name after an
     /// exact and a case-insensitive match failed
     /// </param>
-    internal static void Check(IDataRecord reader, Type targetType, IReadOnlyList<MappedColumn> columns, bool checkTypes, string? commandText, Func<string, string>? fromDb = null)
+    /// <param name="allowNarrowing">
+    /// whether a numeric column that does not always fit the property is accepted: for the reflection mapping, which
+    /// converts every number, and for Oracle
+    /// </param>
+    internal static void Check(IDataRecord reader, Type targetType, IReadOnlyList<MappedColumn> columns, bool checkTypes, string? commandText, Func<string, string>? fromDb = null, bool allowNarrowing = true)
     {
         var fieldCount = reader.FieldCount;
         if (fieldCount == 0)
@@ -51,7 +55,7 @@ internal static class MappingValidation
                 continue;
             }
             mapped[ordinal] = true;
-            if (checkTypes && FieldType(reader, ordinal) is { } fieldType && !IsCompatible(fieldType, column.Type))
+            if (checkTypes && FieldType(reader, ordinal) is { } fieldType && !(IsCompatible(fieldType, column.Type) && (allowNarrowing || !IsNarrowing(fieldType, column.Type))))
                 (mismatches ??= []).Add(new(names[ordinal], fieldType, Nullable.GetUnderlyingType(column.Type) ?? column.Type));
         }
 
@@ -115,6 +119,32 @@ internal static class MappingValidation
             (Category.Text, Category.Guid or Category.DateAndTime) => true,
             _ => false
         };
+    }
+
+    /// <summary>
+    /// Whether both types are numeric and a value of <paramref name="fieldType"/> does not always fit
+    /// <paramref name="propertyType"/> exactly. False for property types the generated mapper does not read.
+    /// </summary>
+    internal static bool IsNarrowing(Type fieldType, Type propertyType)
+    {
+        propertyType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
+        if (fieldType == propertyType || propertyType.IsEnum || CategoryOf(fieldType) != Category.Numeric)
+            return false;
+        var from = Type.GetTypeCode(fieldType);
+        return Type.GetTypeCode(propertyType) switch
+        {
+            // PostgreSQL has no one-byte integer, so a byte property needs a smallint column; the read is checked
+            TypeCode.Byte => from is not TypeCode.Int16,
+            TypeCode.Int16 => from is not (TypeCode.Byte or TypeCode.SByte),
+            TypeCode.Int32 => from is not (TypeCode.Byte or TypeCode.SByte or TypeCode.Int16 or TypeCode.UInt16),
+            TypeCode.Int64 => !IsInteger(from) || from is TypeCode.UInt64,
+            TypeCode.Decimal => !IsInteger(from),
+            TypeCode.Single => from is not (TypeCode.Byte or TypeCode.SByte or TypeCode.Int16 or TypeCode.UInt16),
+            TypeCode.Double => from is not TypeCode.Single && (!IsInteger(from) || from is TypeCode.Int64 or TypeCode.UInt64),
+            _ => false
+        };
+
+        static bool IsInteger(TypeCode code) => code is >= TypeCode.SByte and <= TypeCode.UInt64;
     }
 
     private static Category CategoryOf(Type type)

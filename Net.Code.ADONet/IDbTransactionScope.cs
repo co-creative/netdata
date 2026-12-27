@@ -6,13 +6,15 @@ namespace Net.Code.ADONet;
 /// A transaction begun through <see cref="IDb.BeginTransaction"/>. While it is active, every command the Db executes
 /// runs in it. Commit or roll it back through this object, and dispose it: disposing a transaction that was neither
 /// committed nor rolled back rolls it back. Either way, the Db stops using the transaction and a new one can begin.
+/// When the database itself ends the transaction (SQL Server does after some errors), every command of the Db throws
+/// <see cref="InvalidOperationException"/> until the scope is disposed.
 /// </summary>
 public interface IDbTransactionScope : IDisposable, IAsyncDisposable
 {
     /// <summary>
     /// The provider's transaction, for code that works on the connection directly (Dapper, a provider-specific API).
-    /// End the transaction through this scope, not through this object: some providers (Npgsql, MySqlConnector) do
-    /// not let the Db see that a transaction they committed directly has ended.
+    /// End the transaction through this scope, not through this object: after a commit or rollback on this object,
+    /// every command of the Db fails until the scope is disposed.
     /// </summary>
     DbTransaction Transaction { get; }
 
@@ -41,7 +43,7 @@ internal sealed class DbTransactionScope(Db owner, DbTransaction transaction) : 
     public void Commit()
     {
         ThrowIfCompleted();
-        transaction.Commit();
+        Record(RecordedCommandKind.Commit, transaction.Commit);
         End();
         transaction.Dispose();
     }
@@ -49,7 +51,7 @@ internal sealed class DbTransactionScope(Db owner, DbTransaction transaction) : 
     public async Task CommitAsync(CancellationToken cancellationToken = default)
     {
         ThrowIfCompleted();
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await RecordAsync(RecordedCommandKind.Commit, () => transaction.CommitAsync(cancellationToken)).ConfigureAwait(false);
         End();
         await transaction.DisposeAsync().ConfigureAwait(false);
     }
@@ -57,7 +59,7 @@ internal sealed class DbTransactionScope(Db owner, DbTransaction transaction) : 
     public void Rollback()
     {
         ThrowIfCompleted();
-        transaction.Rollback();
+        Record(RecordedCommandKind.Rollback, transaction.Rollback);
         End();
         transaction.Dispose();
     }
@@ -65,7 +67,7 @@ internal sealed class DbTransactionScope(Db owner, DbTransaction transaction) : 
     public async Task RollbackAsync(CancellationToken cancellationToken = default)
     {
         ThrowIfCompleted();
-        await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+        await RecordAsync(RecordedCommandKind.Rollback, () => transaction.RollbackAsync(cancellationToken)).ConfigureAwait(false);
         End();
         await transaction.DisposeAsync().ConfigureAwait(false);
     }
@@ -75,14 +77,42 @@ internal sealed class DbTransactionScope(Db owner, DbTransaction transaction) : 
     {
         if (IsCompleted) return;
         End();
-        transaction.Dispose();
+        Record(RecordedCommandKind.Rollback, transaction.Dispose);
     }
 
     public async ValueTask DisposeAsync()
     {
         if (IsCompleted) return;
         End();
-        await transaction.DisposeAsync().ConfigureAwait(false);
+        await RecordAsync(RecordedCommandKind.Rollback, () => transaction.DisposeAsync().AsTask()).ConfigureAwait(false);
+    }
+
+    private void Record(RecordedCommandKind kind, Action end)
+    {
+        var entry = owner.Recording?.BeginTransactionEntry(kind);
+        try
+        {
+            end();
+            entry?.CompleteTransaction();
+        }
+        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        {
+            throw;
+        }
+    }
+
+    private async Task RecordAsync(RecordedCommandKind kind, Func<Task> end)
+    {
+        var entry = owner.Recording?.BeginTransactionEntry(kind);
+        try
+        {
+            await end().ConfigureAwait(false);
+            entry?.CompleteTransaction();
+        }
+        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        {
+            throw;
+        }
     }
 
     private void End()

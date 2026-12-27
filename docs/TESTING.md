@@ -51,7 +51,7 @@ Each test has its own `Db`, so tests that run in parallel have separate recordin
 | Property | Contents |
 | --- | --- |
 | `Sequence` | the position in the recording, from 1 |
-| `Kind` | `Reader`, `Scalar`, `NonQuery`, `Batch` or `BulkCopy` |
+| `Kind` | `Reader`, `Scalar`, `NonQuery`, `Batch`, `BulkCopy`, `BeginTransaction`, `Commit` or `Rollback` |
 | `CommandType`, `CommandText` | as on the command; for a bulk copy, `TableDirect` and the destination table |
 | `Parameters` | name, `DbType`, direction and value of each parameter |
 | `ParameterSets` | for a batch, the parameters of each command |
@@ -60,6 +60,7 @@ Each test has its own `Db`, so tests that run in parallel have separate recordin
 | `RowsRead` | for a reader, the rows read per result set; `null` when unknown |
 | `ScalarValue` | for a scalar, the value as the provider returned it, before conversion to the type you asked for |
 | `ExceptionType` | the type of the exception, when the command failed |
+| `IsolationLevel` | for `BeginTransaction`, the isolation level you asked for |
 | `Elapsed` | the time from the start to the completion; not in the text |
 
 Details:
@@ -71,7 +72,8 @@ Details:
 - **Failures** record the exception type, and the exception reaches your code as usual. A `MappingException` from the [check before the first row](MAPPING.md#checking-the-result) is recorded as a failure too.
 - **Batches.** Each `DbBatch` that `Insert`, `Update` or `Delete` sends (up to 100 commands) is one entry. Where the helpers run one command per item (Oracle, SQLite), each command is an entry. See [Batching](CRUD.md#batching).
 - **Bulk copy** (`BulkCopy`, `BulkCopyAsync`, see [SQL Server extras](SQL_SERVER.md)) is one entry with the table, the columns and the rows copied, without values.
-- Commands that you run directly on `db.Connection` are not recorded.
+- **Transactions** begun with `db.BeginTransaction()` are recorded: an entry for the begin, and one for the commit or rollback. A scope that is disposed without a commit is a rollback. So a unit of work that is rolled back does not look like one that is committed.
+- Commands that you run directly on `db.Connection` are not recorded, and neither is a transaction that you begin there.
 
 Sync and async methods are recorded the same way, so a test gives the same text for both.
 
@@ -82,6 +84,8 @@ Sync and async methods are recorded the same way, so a test gives the same text 
 - A header: `#`, the sequence number, the kind (`reader`, `scalar`, `non-query`, `batch`, `bulk-copy`), the command type, and after a colon the outcome. A batch header also gives the number of commands: `#1 batch Text (3 commands): rows affected 3`.
 - The command text.
 - One line per parameter, indented by two spaces: `name (DbType, Direction) = value`. A batch lists the parameters of each command under `[1]`, `[2]`, and so on. A bulk copy has a line `columns: Id, Name` instead.
+
+The begin and the end of a transaction are a header only: `#1 begin-transaction: completed`, `#1 begin-transaction (Serializable): completed`, `#3 commit: completed`, `#3 rollback: completed`.
 
 The outcome is one of `rows affected 1`, `rows read 3` (`rows read 3, 0` for two result sets, `rows read unknown` for `AsReader`), `value 42`, `rows copied 1000`, `failed Microsoft.Data.Sqlite.SqliteException` (the full name of the exception type) or `not completed`.
 

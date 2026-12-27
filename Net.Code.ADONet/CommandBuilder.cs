@@ -53,7 +53,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
         {
             foreach (var getter in FastReflection<T>.Instance.GetGettersForType())
             {
-                WithParameter(getter.Key, getter.Value(parameters));
+                WithParameter(getter.Key, Typed(runtimeType, getter.Key, getter.Value(parameters)));
             }
         }
         else
@@ -62,11 +62,15 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             // use the properties and getters of the runtime type
             foreach (var (name, getter) in FastReflection.GetGetters(runtimeType))
             {
-                WithParameter(name, getter(parameters));
+                WithParameter(name, Typed(runtimeType, name, getter(parameters)));
             }
         }
         return this;
     }
+
+    [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
+    private static object? Typed(Type type, string property, object? value)
+        => value ?? TypedNull.Of(null, Array.Find(type.GetProperties(), p => p.Name == property)?.PropertyType);
 
     internal CommandBuilder WithKey(DbKey key)
     {
@@ -100,7 +104,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
     /// <returns>the same CommandBuilder instance</returns>
     public CommandBuilder WithParameter(string name, object? value)
     {
-        GetOrAddParameter(name).Value = DBNullHelper.ToDb(value);
+        TypedNull.SetValue(GetOrAddParameter(name), value);
         return this;
     }
 
@@ -248,8 +252,8 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>) result;
             using (var reader = Execute.Reader(entry))
             {
-                var hasResult = true;
-                result = (GetCheckedResultSet<T1>(reader, ref hasResult), GetCheckedResultSet<T2>(reader, ref hasResult));
+                var sets = new ResultSets(reader, 2);
+                result = (GetCheckedResultSet<T1>(sets), GetCheckedResultSet<T2>(sets));
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count]);
             return result;
@@ -272,8 +276,8 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>, IReadOnlyCollection<T3>) result;
             using (var reader = Execute.Reader(entry))
             {
-                var hasResult = true;
-                result = (GetCheckedResultSet<T1>(reader, ref hasResult), GetCheckedResultSet<T2>(reader, ref hasResult), GetCheckedResultSet<T3>(reader, ref hasResult));
+                var sets = new ResultSets(reader, 3);
+                result = (GetCheckedResultSet<T1>(sets), GetCheckedResultSet<T2>(sets), GetCheckedResultSet<T3>(sets));
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count]);
             return result;
@@ -297,8 +301,8 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>, IReadOnlyCollection<T3>, IReadOnlyCollection<T4>) result;
             using (var reader = Execute.Reader(entry))
             {
-                var hasResult = true;
-                result = (GetCheckedResultSet<T1>(reader, ref hasResult), GetCheckedResultSet<T2>(reader, ref hasResult), GetCheckedResultSet<T3>(reader, ref hasResult), GetCheckedResultSet<T4>(reader, ref hasResult));
+                var sets = new ResultSets(reader, 4);
+                result = (GetCheckedResultSet<T1>(sets), GetCheckedResultSet<T2>(sets), GetCheckedResultSet<T3>(sets), GetCheckedResultSet<T4>(sets));
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count]);
             return result;
@@ -323,8 +327,8 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>, IReadOnlyCollection<T3>, IReadOnlyCollection<T4>, IReadOnlyCollection<T5>) result;
             using (var reader = Execute.Reader(entry))
             {
-                var hasResult = true;
-                result = (GetCheckedResultSet<T1>(reader, ref hasResult), GetCheckedResultSet<T2>(reader, ref hasResult), GetCheckedResultSet<T3>(reader, ref hasResult), GetCheckedResultSet<T4>(reader, ref hasResult), GetCheckedResultSet<T5>(reader, ref hasResult));
+                var sets = new ResultSets(reader, 5);
+                result = (GetCheckedResultSet<T1>(sets), GetCheckedResultSet<T2>(sets), GetCheckedResultSet<T3>(sets), GetCheckedResultSet<T4>(sets), GetCheckedResultSet<T5>(sets));
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count, result.Item5.Count]);
             return result;
@@ -348,7 +352,8 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>) result;
             using (var reader = Execute.Reader(entry))
             {
-                result = (GetResultSet(reader, map1), GetResultSet(reader, map2));
+                var sets = new ResultSets(reader, 2);
+                result = (GetResultSet(sets, map1), GetResultSet(sets, map2));
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count]);
             return result;
@@ -369,7 +374,8 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>, IReadOnlyCollection<T3>) result;
             using (var reader = Execute.Reader(entry))
             {
-                result = (GetResultSet(reader, map1), GetResultSet(reader, map2), GetResultSet(reader, map3));
+                var sets = new ResultSets(reader, 3);
+                result = (GetResultSet(sets, map1), GetResultSet(sets, map2), GetResultSet(sets, map3));
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count]);
             return result;
@@ -390,7 +396,8 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>, IReadOnlyCollection<T3>, IReadOnlyCollection<T4>) result;
             using (var reader = Execute.Reader(entry))
             {
-                result = (GetResultSet(reader, map1), GetResultSet(reader, map2), GetResultSet(reader, map3), GetResultSet(reader, map4));
+                var sets = new ResultSets(reader, 4);
+                result = (GetResultSet(sets, map1), GetResultSet(sets, map2), GetResultSet(sets, map3), GetResultSet(sets, map4));
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count]);
             return result;
@@ -411,7 +418,8 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>, IReadOnlyCollection<T3>, IReadOnlyCollection<T4>, IReadOnlyCollection<T5>) result;
             using (var reader = Execute.Reader(entry))
             {
-                result = (GetResultSet(reader, map1), GetResultSet(reader, map2), GetResultSet(reader, map3), GetResultSet(reader, map4), GetResultSet(reader, map5));
+                var sets = new ResultSets(reader, 5);
+                result = (GetResultSet(sets, map1), GetResultSet(sets, map2), GetResultSet(sets, map3), GetResultSet(sets, map4), GetResultSet(sets, map5));
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count, result.Item5.Count]);
             return result;
@@ -422,35 +430,59 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
         }
     }
 
-    // hasResult: whether the reader is on a result set, i.e. the previous NextResult() returned true. Some readers
-    // (DataTableReader) stay on their last result set when there is no next one; that must not be checked or read
-    // again for the next type.
-    private IReadOnlyCollection<T> GetCheckedResultSet<T>(IDataReader reader, ref bool hasResult) where T : IMapFromDataRecord<T>
+    private IReadOnlyCollection<T> GetCheckedResultSet<T>(ResultSets sets) where T : IMapFromDataRecord<T>
     {
-        if (!hasResult)
-            return [];
+        var reader = sets.Current();
         CheckColumns<T>(reader);
         var list = new List<T>();
         while (reader.Read()) list.Add(T.Map(reader));
-        hasResult = reader.NextResult();
+        sets.Next();
         return list;
     }
 
-    private async Task<(IReadOnlyCollection<T> ResultSet, bool HasNextResult)> GetCheckedResultSetAsync<T>(DbDataReader reader, bool hasResult, CancellationToken cancellationToken) where T : IMapFromDataRecord<T>
+    private async Task<IReadOnlyCollection<T>> GetCheckedResultSetAsync<T>(ResultSets sets, CancellationToken cancellationToken) where T : IMapFromDataRecord<T>
     {
-        if (!hasResult)
-            return ([], false);
+        var reader = sets.Current();
         CheckColumns<T>(reader);
         var list = new List<T>();
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) list.Add(T.Map(reader));
-        return (list, await reader.NextResultAsync(cancellationToken).ConfigureAwait(false));
+        await sets.NextAsync(cancellationToken).ConfigureAwait(false);
+        return list;
+    }
+
+    /// <summary>
+    /// The result sets of a reader, in order. Keeps whether there is a next one, because some readers (DataTableReader)
+    /// stay on their last result set when there is none, and it must not be read again for the next type.
+    /// </summary>
+    private sealed class ResultSets(DbDataReader reader, int expected)
+    {
+        private int _read;
+        private bool _hasCurrent = true;
+
+        /// <summary>The reader on the current result set; throws when the command returned fewer than asked for.</summary>
+        public DbDataReader Current()
+            => _hasCurrent && reader.FieldCount > 0
+                ? reader
+                : throw new InvalidOperationException($"The command returned {_read} result set(s), but {expected} are read. Is a SELECT missing from the SQL?");
+
+        public void Next()
+        {
+            _read++;
+            _hasCurrent = reader.NextResult();
+        }
+
+        public async Task NextAsync(CancellationToken cancellationToken)
+        {
+            _read++;
+            _hasCurrent = await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
     /// Checks the columns of the reader's current result set against <typeparamref name="T"/>, before its first row.
     /// </summary>
     private void CheckColumns<T>(IDataRecord reader) where T : IMapFromDataRecord<T>
-        => MappingValidation.Check(reader, typeof(T), T.Columns, config.CheckColumnTypes, Command.CommandText);
+        => MappingValidation.Check(reader, typeof(T), T.Columns, config.CheckColumnTypes, Command.CommandText, allowNarrowing: config.AllowNarrowingConversions);
 
     /// <summary>Checks the columns and returns the generated mapper (for a recorded reader).</summary>
     private Func<IDataRecord, T> CheckedMap<T>(IDataRecord reader) where T : IMapFromDataRecord<T>
@@ -459,11 +491,12 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
         return T.Map;
     }
 
-    private static IReadOnlyCollection<T> GetResultSet<T>(IDataReader reader, Func<IDataRecord, T> map)
+    private static IReadOnlyCollection<T> GetResultSet<T>(ResultSets sets, Func<IDataRecord, T> map)
     {
+        var reader = sets.Current();
         var list = new List<T>();
         while (reader.Read()) list.Add(map(reader));
-        reader.NextResult();
+        sets.Next();
         return list;
     }
 
@@ -617,8 +650,9 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>) result;
             await using (reader.ConfigureAwait(false))
             {
-                var (r1, hasResult1) = await GetCheckedResultSetAsync<T1>(reader, true, cancellationToken).ConfigureAwait(false);
-                var (r2, _) = await GetCheckedResultSetAsync<T2>(reader, hasResult1, cancellationToken).ConfigureAwait(false);
+                var sets = new ResultSets(reader, 2);
+                var r1 = await GetCheckedResultSetAsync<T1>(sets, cancellationToken).ConfigureAwait(false);
+                var r2 = await GetCheckedResultSetAsync<T2>(sets, cancellationToken).ConfigureAwait(false);
                 result = (r1, r2);
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count]);
@@ -643,9 +677,10 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>, IReadOnlyCollection<T3>) result;
             await using (reader.ConfigureAwait(false))
             {
-                var (r1, hasResult1) = await GetCheckedResultSetAsync<T1>(reader, true, cancellationToken).ConfigureAwait(false);
-                var (r2, hasResult2) = await GetCheckedResultSetAsync<T2>(reader, hasResult1, cancellationToken).ConfigureAwait(false);
-                var (r3, _) = await GetCheckedResultSetAsync<T3>(reader, hasResult2, cancellationToken).ConfigureAwait(false);
+                var sets = new ResultSets(reader, 3);
+                var r1 = await GetCheckedResultSetAsync<T1>(sets, cancellationToken).ConfigureAwait(false);
+                var r2 = await GetCheckedResultSetAsync<T2>(sets, cancellationToken).ConfigureAwait(false);
+                var r3 = await GetCheckedResultSetAsync<T3>(sets, cancellationToken).ConfigureAwait(false);
                 result = (r1, r2, r3);
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count]);
@@ -671,10 +706,11 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>, IReadOnlyCollection<T3>, IReadOnlyCollection<T4>) result;
             await using (reader.ConfigureAwait(false))
             {
-                var (r1, hasResult1) = await GetCheckedResultSetAsync<T1>(reader, true, cancellationToken).ConfigureAwait(false);
-                var (r2, hasResult2) = await GetCheckedResultSetAsync<T2>(reader, hasResult1, cancellationToken).ConfigureAwait(false);
-                var (r3, hasResult3) = await GetCheckedResultSetAsync<T3>(reader, hasResult2, cancellationToken).ConfigureAwait(false);
-                var (r4, _) = await GetCheckedResultSetAsync<T4>(reader, hasResult3, cancellationToken).ConfigureAwait(false);
+                var sets = new ResultSets(reader, 4);
+                var r1 = await GetCheckedResultSetAsync<T1>(sets, cancellationToken).ConfigureAwait(false);
+                var r2 = await GetCheckedResultSetAsync<T2>(sets, cancellationToken).ConfigureAwait(false);
+                var r3 = await GetCheckedResultSetAsync<T3>(sets, cancellationToken).ConfigureAwait(false);
+                var r4 = await GetCheckedResultSetAsync<T4>(sets, cancellationToken).ConfigureAwait(false);
                 result = (r1, r2, r3, r4);
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count]);
@@ -701,11 +737,12 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>, IReadOnlyCollection<T3>, IReadOnlyCollection<T4>, IReadOnlyCollection<T5>) result;
             await using (reader.ConfigureAwait(false))
             {
-                var (r1, hasResult1) = await GetCheckedResultSetAsync<T1>(reader, true, cancellationToken).ConfigureAwait(false);
-                var (r2, hasResult2) = await GetCheckedResultSetAsync<T2>(reader, hasResult1, cancellationToken).ConfigureAwait(false);
-                var (r3, hasResult3) = await GetCheckedResultSetAsync<T3>(reader, hasResult2, cancellationToken).ConfigureAwait(false);
-                var (r4, hasResult4) = await GetCheckedResultSetAsync<T4>(reader, hasResult3, cancellationToken).ConfigureAwait(false);
-                var (r5, _) = await GetCheckedResultSetAsync<T5>(reader, hasResult4, cancellationToken).ConfigureAwait(false);
+                var sets = new ResultSets(reader, 5);
+                var r1 = await GetCheckedResultSetAsync<T1>(sets, cancellationToken).ConfigureAwait(false);
+                var r2 = await GetCheckedResultSetAsync<T2>(sets, cancellationToken).ConfigureAwait(false);
+                var r3 = await GetCheckedResultSetAsync<T3>(sets, cancellationToken).ConfigureAwait(false);
+                var r4 = await GetCheckedResultSetAsync<T4>(sets, cancellationToken).ConfigureAwait(false);
+                var r5 = await GetCheckedResultSetAsync<T5>(sets, cancellationToken).ConfigureAwait(false);
                 result = (r1, r2, r3, r4, r5);
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count, result.Item5.Count]);
@@ -728,9 +765,10 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>) result;
             await using (reader.ConfigureAwait(false))
             {
+                var sets = new ResultSets(reader, 2);
                 result = (
-                    await GetResultSetAsync(reader, map1, cancellationToken).ConfigureAwait(false),
-                    await GetResultSetAsync(reader, map2, cancellationToken).ConfigureAwait(false));
+                    await GetResultSetAsync(sets, map1, cancellationToken).ConfigureAwait(false),
+                    await GetResultSetAsync(sets, map2, cancellationToken).ConfigureAwait(false));
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count]);
             return result;
@@ -752,10 +790,11 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>, IReadOnlyCollection<T3>) result;
             await using (reader.ConfigureAwait(false))
             {
+                var sets = new ResultSets(reader, 3);
                 result = (
-                    await GetResultSetAsync(reader, map1, cancellationToken).ConfigureAwait(false),
-                    await GetResultSetAsync(reader, map2, cancellationToken).ConfigureAwait(false),
-                    await GetResultSetAsync(reader, map3, cancellationToken).ConfigureAwait(false));
+                    await GetResultSetAsync(sets, map1, cancellationToken).ConfigureAwait(false),
+                    await GetResultSetAsync(sets, map2, cancellationToken).ConfigureAwait(false),
+                    await GetResultSetAsync(sets, map3, cancellationToken).ConfigureAwait(false));
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count]);
             return result;
@@ -777,11 +816,12 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>, IReadOnlyCollection<T3>, IReadOnlyCollection<T4>) result;
             await using (reader.ConfigureAwait(false))
             {
+                var sets = new ResultSets(reader, 4);
                 result = (
-                    await GetResultSetAsync(reader, map1, cancellationToken).ConfigureAwait(false),
-                    await GetResultSetAsync(reader, map2, cancellationToken).ConfigureAwait(false),
-                    await GetResultSetAsync(reader, map3, cancellationToken).ConfigureAwait(false),
-                    await GetResultSetAsync(reader, map4, cancellationToken).ConfigureAwait(false));
+                    await GetResultSetAsync(sets, map1, cancellationToken).ConfigureAwait(false),
+                    await GetResultSetAsync(sets, map2, cancellationToken).ConfigureAwait(false),
+                    await GetResultSetAsync(sets, map3, cancellationToken).ConfigureAwait(false),
+                    await GetResultSetAsync(sets, map4, cancellationToken).ConfigureAwait(false));
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count]);
             return result;
@@ -803,12 +843,13 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             (IReadOnlyCollection<T1>, IReadOnlyCollection<T2>, IReadOnlyCollection<T3>, IReadOnlyCollection<T4>, IReadOnlyCollection<T5>) result;
             await using (reader.ConfigureAwait(false))
             {
+                var sets = new ResultSets(reader, 5);
                 result = (
-                    await GetResultSetAsync(reader, map1, cancellationToken).ConfigureAwait(false),
-                    await GetResultSetAsync(reader, map2, cancellationToken).ConfigureAwait(false),
-                    await GetResultSetAsync(reader, map3, cancellationToken).ConfigureAwait(false),
-                    await GetResultSetAsync(reader, map4, cancellationToken).ConfigureAwait(false),
-                    await GetResultSetAsync(reader, map5, cancellationToken).ConfigureAwait(false));
+                    await GetResultSetAsync(sets, map1, cancellationToken).ConfigureAwait(false),
+                    await GetResultSetAsync(sets, map2, cancellationToken).ConfigureAwait(false),
+                    await GetResultSetAsync(sets, map3, cancellationToken).ConfigureAwait(false),
+                    await GetResultSetAsync(sets, map4, cancellationToken).ConfigureAwait(false),
+                    await GetResultSetAsync(sets, map5, cancellationToken).ConfigureAwait(false));
             }
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count, result.Item5.Count]);
             return result;
@@ -819,11 +860,12 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
         }
     }
 
-    private static async Task<IReadOnlyCollection<T>> GetResultSetAsync<T>(DbDataReader reader, Func<IDataRecord, T> map, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyCollection<T>> GetResultSetAsync<T>(ResultSets sets, Func<IDataRecord, T> map, CancellationToken cancellationToken)
     {
+        var reader = sets.Current();
         var list = new List<T>();
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) list.Add(map(reader));
-        await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
+        await sets.NextAsync(cancellationToken).ConfigureAwait(false);
         return list;
     }
 

@@ -410,6 +410,54 @@ public class RecordingTests
     }
 
     [Test]
+    public async Task Transactions_are_recorded()
+    {
+        static async Task<string> Run(bool async)
+        {
+            using var db = Sqlite();
+            using var recording = db.StartRecording();
+            const string delete = "DELETE FROM Product WHERE Id = 1";
+            if (async)
+            {
+                await using (var tx = await db.BeginTransactionAsync(IsolationLevel.Serializable)) { await db.Sql(delete).AsNonQueryAsync(); await tx.RollbackAsync(); }
+                await using (var tx = await db.BeginTransactionAsync()) { await tx.CommitAsync(); }
+                await using (await db.BeginTransactionAsync()) { }
+            }
+            else
+            {
+                using (var tx = db.BeginTransaction(IsolationLevel.Serializable)) { db.Execute(delete); tx.Rollback(); }
+                using (var tx = db.BeginTransaction()) { tx.Commit(); }
+                using (db.BeginTransaction()) { }
+            }
+            return recording.ToText();
+        }
+
+        var text = await Run(async: false);
+        await Assert.That(text).IsEqualTo("#1 begin-transaction (Serializable): completed\n\n" +
+            "#2 non-query Text: rows affected 1\nDELETE FROM Product WHERE Id = 1\n\n" +
+            "#3 rollback: completed\n\n" +
+            "#4 begin-transaction: completed\n\n#5 commit: completed\n\n" +
+            "#6 begin-transaction: completed\n\n#7 rollback: completed\n");
+        await Assert.That(await Run(async: true)).IsEqualTo(text);
+    }
+
+    [Test]
+    public async Task A_failed_commit_is_recorded_and_so_is_the_rollback_after_it()
+    {
+        using var db = Sqlite();
+        using var recording = db.StartRecording();
+        using (var tx = db.BeginTransaction())
+        {
+            tx.Transaction.Rollback();
+            await Assert.That(() => tx.Commit()).ThrowsExactly<InvalidOperationException>();
+        }
+        await Assert.That(recording.Commands.Select(c => c.Kind)).IsEquivalentTo(
+            [RecordedCommandKind.BeginTransaction, RecordedCommandKind.Commit, RecordedCommandKind.Rollback], CollectionOrdering.Matching);
+        await Assert.That(recording.Commands[1].ExceptionType).IsEqualTo(typeof(InvalidOperationException));
+        await Assert.That(recording.Commands[1].CommandCount).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task AsReader_outcome_is_unknown()
     {
         using var db = Sqlite();

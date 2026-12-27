@@ -119,6 +119,8 @@ public partial record Person(int Id, string Name, string? Email);
 public partial record Totals(int People, int WithEmail);
 ```
 
+The command must return at least as many result sets as you read: with fewer, for example because a `SELECT` is missing, the method throws `InvalidOperationException`.
+
 For types without a generated mapper, pass one mapping function per result set, in order:
 
 ```csharp
