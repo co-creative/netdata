@@ -11,13 +11,13 @@ server.
 
 ## What Changes
 
-- New .NET tool package `Net.Code.ADONet.Tool`, command `yadal`, for SQL Server and PostgreSQL:
-  - `yadal schema` writes tables, views, columns, types, nullability and keys as JSON, to check in or read.
-  - `yadal describe` reports the parameters and result columns of a query, without running it.
-  - `yadal record` writes the `[MapFromDataRecord]` record for a query's result.
-  - `yadal check` checks every constant `db.Sql("…")` in a C# project against the database: invalid SQL, a mapped column
+- New .NET tool package `Net.Code.ADONet.Tool`, command `netsql`, for SQL Server and PostgreSQL:
+  - `netsql schema` writes tables, views, columns, types, nullability and keys as JSON, to check in or read.
+  - `netsql describe` reports the parameters and result columns of a query, without running it.
+  - `netsql record` writes the `[MapFromDataRecord]` record for a query's result.
+  - `netsql check` checks every constant `db.Sql("…")` in a C# project against the database: invalid SQL, a mapped column
     that the query does not return, and a nullable column read into a non-nullable property.
-  - `yadal mcp` serves the same operations to agents over the Model Context Protocol.
+  - `netsql mcp` serves the same operations to agents over the Model Context Protocol.
 - No command runs the SQL it is given. Connection strings come only from environment variables, and never appear in
   output.
 - `kit.json` lists the second package, so `kit release` publishes both with the same version.
@@ -28,7 +28,7 @@ This is a minor release after 8.0.0 (8.1.0). Implementation starts once 8.0.0 is
 
 ### New Capabilities
 
-- `database-tool`: the `yadal` command line: its commands, output, exit codes, providers, and safety rules.
+- `database-tool`: the `netsql` command line: its commands, output, exit codes, providers, and safety rules.
 - `database-mcp-server`: the MCP server: its tools, what an agent can and cannot do through it, and its limits.
 
 ### Modified Capabilities
@@ -37,10 +37,11 @@ None. The analyzer's chain recognition is reused, not changed.
 
 ## Non-goals
 
-- Running SQL or returning rows, in the command line or the MCP server. General database MCP servers do that.
+- Running SQL or returning rows, in the command line or the MCP server. For people, `netsql query` and
+  `netsql console` can follow as their own change (backlog), replacing `Net.Code.SqlConsole`; never over MCP.
 - SQLite, MySQL and Oracle. They can follow once the first two have proven the design.
 - Checking SQL offline against the checked-in schema file, in the analyzer. That means resolving SQL ourselves, and stays
-  in the backlog; `yadal check` asks the database instead.
+  in the backlog; `netsql check` asks the database instead.
 - Checking that a column's type converts to the property's type.
 - Query plans, migrations, and scaffolding a whole database.
 

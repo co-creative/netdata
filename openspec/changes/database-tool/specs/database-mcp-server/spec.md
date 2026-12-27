@@ -6,7 +6,7 @@ the user, not the agent, decides which database and project it can reach.
 ## ADDED Requirements
 
 ### Requirement: MCP server
-`yadal mcp` SHALL run a Model Context Protocol server on standard input and output with the tools `db_schema`,
+`netsql mcp` SHALL run a Model Context Protocol server on standard input and output with the tools `db_schema`,
 `db_describe` and `db_record`, which return the same results as the commands `schema`, `describe` and `record`. Standard
 output SHALL carry only the protocol; log messages SHALL go to standard error.
 
@@ -15,7 +15,7 @@ output SHALL carry only the protocol; log messages SHALL go to standard error.
 - **THEN** it gets the three tools, each marked read-only and with a description of when to use it
 
 #### Scenario: Same result
-- **WHEN** `db_describe` and `yadal describe --json` get the same SQL
+- **WHEN** `db_describe` and `netsql describe --json` get the same SQL
 - **THEN** they return the same parameters and columns
 
 ### Requirement: The user chooses the database
@@ -40,7 +40,7 @@ No tool SHALL execute the SQL an agent supplies or return rows from tables. `db_
 
 ### Requirement: Checking a project
 The server SHALL offer the tool `db_check` only when it is started with `--project <path>`. The tool SHALL check that
-project as `yadal check` does, and SHALL NOT accept a path. Its description SHALL say that it evaluates the project's
+project as `netsql check` does, and SHALL NOT accept a path. Its description SHALL say that it evaluates the project's
 build files.
 
 #### Scenario: Without a project

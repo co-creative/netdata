@@ -72,10 +72,18 @@ Evaluating a project runs its build logic, with the connection string in the env
 offers `db_check` for a project the user named at start. An agent that can edit that project can still change its build
 files, as it can for `dotnet build`; the docs say so.
 
-### The name `yadal`
+### The name `netsql`
 
-The project and the Claude Code skill already have this name. `netdata`, by analogy with netcsv, would clash with the
-command of the well-known Netdata monitoring agent.
+It fits next to `netcsv` and `netpdf`. `yadal`, the project's nickname, says nothing to someone who knows only the
+package name, and `netdata` would clash with the command of the well-known Netdata monitoring agent. Because the name
+suggests that the tool runs SQL, the first line of `netsql --help` says that it does not.
+
+### Start over rather than from SqlConsole
+
+`Net.Code.SqlConsole` (command `sqlc`, repository `jhgbrt/SqlConsole`) runs SQL interactively. It has no code for
+schemas, parameter types, records or MCP, and it is built on an embedded copy of an old yadal, a 2021 beta of
+System.CommandLine, and passwords as command-line options. Its `GO` splitter, console and result rendering are useful
+for running SQL, which is a later change (`openspec/backlog.md`).
 
 ### Tests
 

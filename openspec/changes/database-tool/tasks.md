@@ -1,7 +1,7 @@
 ## 1. Prerequisites and project
 
 - [ ] 1.1 Confirm that 8.0.0 is on nuget.org; do not start before that
-- [ ] 1.2 Create `Net.Code.ADONet.Tool` (command `yadal`, `net10.0`, roll forward, no validation baseline) and
+- [ ] 1.2 Create `Net.Code.ADONet.Tool` (command `netsql`, `net10.0`, roll forward, no validation baseline) and
       `Net.Code.ADONet.Tool.Tests` (TUnit); add both to the solution and the packages to `Directory.Packages.props`
 - [ ] 1.3 Command-line shell: exit codes, one-line errors, empty standard output on failure; unit tests first
 - [ ] 1.4 Connection and provider from the environment, with secrets removed from messages; unit tests for a missing
@@ -40,7 +40,7 @@
 
 ## 6. MCP server
 
-- [ ] 6.1 `yadal mcp` with `db_schema`, `db_describe` and `db_record`; unit tests over a pipe: tool list, read-only
+- [ ] 6.1 `netsql mcp` with `db_schema`, `db_describe` and `db_record`; unit tests over a pipe: tool list, read-only
       marks, inputs without connection details, errors, large schema
 - [ ] 6.2 `db_check` with `--project` only; unit tests with and without it, and after a file changes
 

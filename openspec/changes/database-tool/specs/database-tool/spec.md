@@ -6,22 +6,22 @@ result columns), and checks a project's SQL against them, without running that S
 ## ADDED Requirements
 
 ### Requirement: Tool package
-The package `Net.Code.ADONet.Tool` SHALL install a .NET tool with the command `yadal` and the subcommands `schema`,
+The package `Net.Code.ADONet.Tool` SHALL install a .NET tool with the command `netsql` and the subcommands `schema`,
 `describe`, `record`, `check` and `mcp`. It SHALL have the same version as `Net.Code.ADONet`, and SHALL run on .NET 10
 and later. The `Net.Code.ADONet` package SHALL NOT gain a dependency because of it.
 
 #### Scenario: Newer runtime
 - **WHEN** the tool runs on a machine that has only the .NET 11 runtime
-- **THEN** `yadal --help` succeeds and lists the five subcommands
+- **THEN** `netsql --help` succeeds, says that the tool never runs the SQL it is given, and lists the five subcommands
 
 ### Requirement: Connection from the environment
-The tool SHALL read the connection string from the environment variable `YADAL_CONNECTION`, or from the variable that
+The tool SHALL read the connection string from the environment variable `NETSQL_CONNECTION`, or from the variable that
 `--connection-env <name>` names, and the provider from `--provider` (`sqlserver` or `postgresql`) or else
-`YADAL_PROVIDER`. It SHALL NOT accept a connection string as an argument. It SHALL NOT write the connection string, or a
+`NETSQL_PROVIDER`. It SHALL NOT accept a connection string as an argument. It SHALL NOT write the connection string, or a
 password from it, to any output, error message or log.
 
 #### Scenario: Variable not set
-- **WHEN** `yadal schema` runs and the connection variable is not set
+- **WHEN** `netsql schema` runs and the connection variable is not set
 - **THEN** it exits with 2 and one line on standard error that names the variable
 
 #### Scenario: Failed login
@@ -45,22 +45,22 @@ and otherwise run its own fixed catalog queries.
 - **THEN** `Person` still exists afterwards, whether describing succeeds or fails
 
 ### Requirement: Schema
-`yadal schema` SHALL write a JSON document with a format version and, for each table and view, its schema, name, kind,
+`netsql schema` SHALL write a JSON document with a format version and, for each table and view, its schema, name, kind,
 columns (name, database type, nullability, and whether the database generates the value), primary key and foreign keys.
 `--table <pattern>` (repeatable, `*` as wildcard, matched against `name` and `schema.name`) SHALL limit it to matching
 tables and views; `--output <file>` SHALL write it to a file. The document SHALL be the same for the same schema: ordered
 by schema and name, columns in table order, with no server name, database name or time.
 
 #### Scenario: Unchanged schema
-- **WHEN** `yadal schema` runs twice on an unchanged database
+- **WHEN** `netsql schema` runs twice on an unchanged database
 - **THEN** both documents are identical
 
 #### Scenario: Filter
-- **WHEN** `yadal schema --table "Order*"` runs on a database with `Orders`, `OrderLines` and `Person`
+- **WHEN** `netsql schema --table "Order*"` runs on a database with `Orders`, `OrderLines` and `Person`
 - **THEN** the document contains `Orders` and `OrderLines` only
 
 ### Requirement: Describe a query
-`yadal describe` SHALL take the SQL from an argument, from `--file <path>`, or from standard input, and report each
+`netsql describe` SHALL take the SQL from an argument, from `--file <path>`, or from standard input, and report each
 parameter (name, database type) and each column of the first result set (name, database type, C# type, nullability).
 Nullability SHALL be `true`, `false` or unknown; it SHALL be `false` only when the database guarantees that the column of
 this query cannot be `NULL`. Output SHALL be readable text, or JSON with `--json`.
@@ -92,7 +92,7 @@ this query cannot be `NULL`. Output SHALL be readable text, or JSON with `--json
 - **THEN** it exits with 2 and shows the database's message
 
 ### Requirement: Record for a query
-`yadal record <name>` SHALL take SQL as `describe` does and write the C# source of a `public partial record` with
+`netsql record <name>` SHALL take SQL as `describe` does and write the C# source of a `public partial record` with
 `[MapFromDataRecord]` that reads the query's result: one property per column, in PascalCase, nullable unless the column's
 nullability is `false`. It SHALL set `ColumnNamingConvention` when one convention covers every column, and add `[Column]`
 only to properties that the convention does not cover. `--namespace` SHALL add a file-scoped namespace. The source SHALL
@@ -116,7 +116,7 @@ compile without ADONET diagnostics.
 - **THEN** it exits with 2 and names the column and its type
 
 ### Requirement: Check a project
-`yadal check [project]` SHALL load a C# project (default: the one in the working directory), describe every constant SQL
+`netsql check [project]` SHALL load a C# project (default: the one in the working directory), describe every constant SQL
 text passed to `IDb.Sql`, and report with file and line:
 - SQL that the database rejects, with its message;
 - a column that the `[MapFromDataRecord]` type of the call maps and the query does not return, also with `SELECT *`;
