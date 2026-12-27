@@ -51,7 +51,7 @@
 - [x] 7.2 `FOR_AGENTS.md`: when to use the tool; regenerate the skill and `AgentGuide.md`; README; `docs/RELEASE_NOTES.md`
       under `## Unreleased`; `.apm/instructions/netdata.instructions.md` and `apm compile`
 - [x] 7.3 Add the package and its tests to `kit.json`, run `kit sync` and `kit check`
-- [ ] 7.4 Rehearse the pack in a separate clone, install the tool from it and run every command against a database
+- [x] 7.4 Rehearse the pack in a separate clone, install the tool from it and run every command against a database
 - [ ] 7.5 Ask the user to check that the nuget.org trusted publishing policy covers `Net.Code.ADONet.Tool`
 - [ ] 7.6 `dotnet build`, `dotnet format --verify-no-changes`, and `dotnet test` on `Net.Code.ADONet.Tests.Unit`,
       `Net.Code.ADONet.SourceGenerators.Tests` and `Net.Code.ADONet.Tool.Tests`; Integration green in CI

@@ -194,8 +194,10 @@ public abstract class NetsqlTest<T>(DatabaseFixture<T> fixture, string provider)
         await Assert.That(rows[1]).IsEqualTo(new AllTypes(2, null, null, null, null, null, null, null, null, null, null, null, null));
     }
 
-    private static async Task<string> ThisDeclaration([System.Runtime.CompilerServices.CallerFilePath] string path = "")
+    private static async Task<string> ThisDeclaration()
     {
+        // from bin/<configuration>/<framework>: a CI build replaces the path that [CallerFilePath] gives
+        var path = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "NetsqlTest.cs");
         var text = (await File.ReadAllTextAsync(path)).ReplaceLineEndings("\n");
         var start = text.IndexOf("[MapFromDataRecord(", StringComparison.Ordinal);
         return text[start..(text.IndexOf(");", start, StringComparison.Ordinal) + 2)];
