@@ -161,7 +161,7 @@ It reads the project as the compiler does, asks the database about every constan
 SQL that cannot be checked is listed with the reason, and is not a problem. Limits to know:
 
 - A nullable column stays nullable for the database when the query filters it (`WHERE Total IS NOT NULL`). Use `ISNULL` (SQL Server) or `COALESCE` with a constant (`COALESCE(Total, 0)`), or a nullable property.
-- An expression is reported only when it is certain that it can be `NULL`, such as a `SUM` without `GROUP BY`, which is `NULL` when there are no rows. `COUNT(*)` never is, and of most other expressions the database does not know it.
+- An expression is reported only when it is certain that it can be `NULL`, such as a `SUM` without `GROUP BY`, which is `NULL` when there are no rows. `COUNT(*)` never is, and of most other expressions the database does not know it. So a `SUM` with `GROUP BY` over a nullable column is not reported, nor is a column that gets its name from such an expression in a subquery or common table expression.
 - Types are compared by the default rules, also when the application sets `AllowNarrowingConversions` or `CheckColumnTypes` on its own `DbConfig`.
 - PostgreSQL reports a temporary table as a table that does not exist, so SQL that uses one is reported as rejected.
 

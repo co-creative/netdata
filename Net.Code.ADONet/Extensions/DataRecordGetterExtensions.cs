@@ -129,7 +129,8 @@ public static class DataRecordGetterExtensions
         {
             var type = record.GetFieldType(i);
             return type == typeof(string) && !IsSqlite(record) ? record.ParseText<Guid>(i)
-                : type == typeof(byte[]) && !ConvertsValues(record) ? ConvertTo<Guid>.From(record.GetByteArray(i))
+                : type == typeof(byte[]) && !ConvertsValues(record) ? record.GetByteArray(i) is { Length: 16 } bytes ? new Guid(bytes)
+                    : throw new FormatException($"The value of column '{record.GetName(i)}' is not 16 bytes, so it cannot be read into a Guid.")
                 : record.GetGuid(i);
         }
 

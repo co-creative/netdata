@@ -270,11 +270,20 @@ public class SqlServer(DatabaseFixture<SqlServerDb> fixture) : NetsqlTest<SqlSer
     [Arguments("SELECT TOP (1) p.last_name AS name, id FROM ns_person p", "name:yes,id:no")]
     [Arguments("SELECT SUM(age) AS n, MAX(id) m FROM ns_person", "n:yes,m:yes")]
     [Arguments("SELECT last_name FROM ns_person UNION ALL SELECT last_name FROM ns_person", "last_name:yes")]
+    [Arguments("SELECT a FROM (SELECT last_name AS a FROM ns_person) x", "a:yes")]
+    [Arguments("WITH c (a) AS (SELECT last_name FROM ns_person) SELECT a FROM c", "a:yes")]
+    [Arguments("SELECT last_name FROM ns_person UNION ALL SELECT first_name AS last_name FROM ns_person", "last_name:yes")]
+    [Arguments("SELECT CASE WHEN id > 1 THEN 1 END AS a, NULLIF(id, 1) AS b, LAG(id) OVER (ORDER BY id) AS c FROM ns_person", "a:yes,b:yes,c:yes")]
+    // a part in parentheses, and one column with text
+    [Arguments("SELECT COUNT(*) AS n FROM ns_person HAVING 1 = 0 UNION ALL (SELECT double_age FROM ns_person)", "n:yes")]
+    [Arguments("SELECT COALESCE(double_age, 0) AS n FROM ns_person UNION ((SELECT double_age FROM ns_person))", "n:yes")]
+    [Arguments("WITH c AS (SELECT id FROM ns_person) SELECT COUNT(*) AS n FROM c EXCEPT (SELECT double_age FROM ns_person)", "n:yes")]
     // never NULL, although SQL Server says it can be
     [Arguments("SELECT COUNT(*) AS n, COUNT_BIG(*) b, c = COUNT(DISTINCT age) FROM ns_person", "n:no,b:no,c:no")]
     [Arguments("SELECT *, COUNT(*) OVER () AS total, ROW_NUMBER() OVER (ORDER BY id) AS r FROM ns_address JOIN ns_person ON id = person_id", "person_id:no,kind:no,city:no,id:no,first_name:no,last_name:yes,age:no,double_age:yes,total:no,r:no")]
     [Arguments("SELECT COALESCE(SUM(age), 0) AS n, COALESCE(MAX(last_name), 'x') AS s FROM ns_person", "n:no,s:no")]
     [Arguments("DECLARE @x int = 1; SELECT COUNT(*) AS n FROM ns_person WHERE id = @x;", "n:no")]
+    [Arguments("SET NOCOUNT ON SELECT COUNT(*) AS n FROM ns_person", "n:no")]
     [Arguments("WITH p AS (SELECT id FROM ns_person) SELECT COUNT(*) AS n FROM p", "n:no")]
     [Arguments("SELECT COUNT(*) AS n FROM ns_person UNION ALL SELECT COUNT(*) FROM ns_address", "n:no")]
     // not certain
@@ -282,9 +291,25 @@ public class SqlServer(DatabaseFixture<SqlServerDb> fixture) : NetsqlTest<SqlSer
     [Arguments("SELECT age, SUM(id) AS n FROM ns_person GROUP BY age", "age:no,n:?")]
     [Arguments("SELECT COALESCE(last_name, first_name) AS n, (SELECT COUNT(*) FROM ns_address) AS c FROM ns_person", "n:?,c:?")]
     [Arguments("SELECT s.n FROM (SELECT COUNT(*) AS n FROM ns_person) s", "n:?")]
+    [Arguments("SELECT * FROM (SELECT COUNT(*) AS n, MAX(last_name) m FROM ns_person) s", "n:?,m:?")]
+    [Arguments("SELECT s.*, 1 AS b FROM (SELECT n = COUNT(*) FROM ns_person) s", "n:?,b:no")]
+    [Arguments("WITH c AS (SELECT COUNT(*) AS n FROM ns_person) SELECT * FROM c", "n:?")]
+    [Arguments("WITH c (i, n) AS (SELECT 1, COUNT(*) FROM ns_person) SELECT n FROM c", "n:?")]
+    [Arguments("SELECT b FROM (SELECT a AS b FROM (SELECT COUNT(*) AS a FROM ns_person) x) y", "b:?")]
+    [Arguments("SELECT CASE WHEN id > 1 THEN last_name ELSE 'x' END AS a, LAG(id, 1, 0) OVER (ORDER BY id) AS c FROM ns_person", "a:?,c:?")]
     [Arguments("SELECT id FROM ns_person UNION ALL SELECT COUNT(*) FROM ns_person", "id:?")]
     public async Task Nullability_of_an_expression_is_not_what_the_database_says(string sql, string expected)
         => await Assert.That(Nullability(await DescribeAsync(sql))).IsEqualTo(expected);
+
+    [Test]
+    [Arguments("SELECT COUNT(*) AS n FROM ns_person FOR JSON PATH")]
+    [Arguments("SELECT COUNT(*) AS n FROM ns_person FOR XML PATH")]
+    public async Task The_text_of_FOR_JSON_is_not_the_column_in_the_select_list(string sql)
+        => await Assert.That((await DescribeAsync(sql)).Columns.Single().Nullable).IsTrue();
+
+    [Test]
+    public async Task Bytes_of_another_length_are_not_a_guid()
+        => await Assert.That(() => Db.Sql("SELECT 0x01 AS Value").Single<Net.Code.ADONet.Tests.Integration.Data.ReadGuidValue>()).ThrowsExactly<FormatException>().WithMessageContaining("'Value'");
 
     [Test]
     public async Task A_repeated_parameter_gets_the_longest_length()

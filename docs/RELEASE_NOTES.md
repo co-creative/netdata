@@ -6,13 +6,21 @@ The playground includes an opt-in browser storage experiment that saves SQLite s
 
 The playground can also open a selected SQLite file as a temporary local copy at `/finance.db` for snippets. The copy is discarded on reload and does not change the original.
 
+## Unreleased
+
+### Fixed
+
+- `netsql` called a column not null for a `UNION` whose second part is in parentheses, and for `FOR JSON` and `FOR XML`, when the first select item is a `COUNT` or a `COALESCE` with a constant.
+- `netsql check` no longer reports a `COUNT(*)` in a subquery or common table expression that is read with `SELECT *`, and reports a nullable column again that a subquery renames.
+- Bytes of another length than 16 for a `Guid` give an error that names the column.
+
 ## 8.0.0-preview.10
 
 Released 2026-12-28.
 
 ### Changed
 
-- A column with a date or time that has no conversion to the type of the property, such as a `time` for a `DateTime`, fails with a `MappingException` before the first row. It threw `InvalidCastException` at the first row. SQLite is as before: its column types are not checked.
+- A column with a date or time that has no conversion to the type of the property, such as a `time` for a `DateTime`, fails with a `MappingException` before the first row. It threw `InvalidCastException` at the first value; a nullable property with only `NULL` in its column worked. SQLite is as before: its column types are not checked.
 - `ADONET008` also reports an array and the item itself as the key, and is silent for a hand-written `IMapToTable<T>`.
 - `netsql check` names the C# type of a column whose type does not fit.
 
