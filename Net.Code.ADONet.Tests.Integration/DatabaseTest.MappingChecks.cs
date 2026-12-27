@@ -235,11 +235,11 @@ namespace IntegrationTests
             if (binary.Length > 0) Read<ReadGuidValue>($"CAST(CAST('11112222-3333-4444-5555-666677778888' AS uniqueidentifier) AS {binary})", "11112222-3333-4444-5555-666677778888");
             await Assert.That(problems).IsEmpty();
 
-            void Read<T>(string column, string? expected = null) where T : IMapFromDataRecord<T>, IReadValue
+            void Read<TRow>(string column, string? expected = null) where TRow : IMapFromDataRecord<TRow>, IReadValue
             {
                 try
                 {
-                    var value = db.Sql($"SELECT {column} AS {(_testHelper.Target is PostgreSqlDb ? "value" : "Value")}{(_testHelper.Target is OracleDb ? " FROM DUAL" : "")}").Single<T>().Text;
+                    var value = db.Sql($"SELECT {column} AS {(_testHelper.Target is PostgreSqlDb ? "value" : "Value")}{(_testHelper.Target is OracleDb ? " FROM DUAL" : "")}").Single<TRow>().Text;
                     if (expected is not null && value != expected) Add($"is read as {value}");
                 }
                 catch (MappingException) when (expected is null) { }
@@ -247,7 +247,7 @@ namespace IntegrationTests
 
                 void Add(string problem)
                 {
-                    problems.Add($"{column} into {typeof(T).Name}: {problem}");
+                    problems.Add($"{column} into {typeof(TRow).Name}: {problem}");
                     Console.WriteLine($"{_testHelper.Target.Name}: {problems[^1]}");
                 }
             }
