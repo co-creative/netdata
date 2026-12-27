@@ -41,13 +41,18 @@ internal static class TypedNull
 
     // MySql.Data and System.Data.SQLite do not know DateOnly and TimeOnly, and send the text that ToString gives in the
     // culture of the thread: '27/12/2026', and a time without its seconds. System.Data.SQLite does the same with a
-    // DateTimeOffset, and sends a char as a number.
+    // DateTimeOffset, and sends a char as a number. Oracle's provider rejects a DateOnly, a TimeOnly, a Guid and an enum.
     private static object? ForProvider(IDataParameter parameter, object? value)
     {
-        if (value is not (DateOnly or TimeOnly or DateTimeOffset or char))
+        if (value is not (DateOnly or TimeOnly or DateTimeOffset or char or Guid or Enum))
             return value;
         return (parameter.GetType().Namespace, value) switch
         {
+            ("Oracle.ManagedDataAccess.Client", DateOnly date) => date.ToDateTime(TimeOnly.MinValue),
+            ("Oracle.ManagedDataAccess.Client", TimeOnly time) => time.ToTimeSpan(),
+            // for a RAW(16) column, as it is read
+            ("Oracle.ManagedDataAccess.Client", Guid guid) => guid.ToByteArray(),
+            ("Oracle.ManagedDataAccess.Client", Enum number) => Convert.ChangeType(number, number.GetTypeCode(), CultureInfo.InvariantCulture),
             ("MySql.Data.MySqlClient", DateOnly date) => date.ToDateTime(TimeOnly.MinValue),
             ("MySql.Data.MySqlClient", TimeOnly time) => time.ToTimeSpan(),
             // the formats of Microsoft.Data.Sqlite

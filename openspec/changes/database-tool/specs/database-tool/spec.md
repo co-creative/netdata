@@ -122,6 +122,8 @@ text passed to `IDb.Sql`, and report with file and line:
 - a column that the `[MapFromDataRecord]` type of the call maps and the query does not return, also with `SELECT *`;
 - a column whose nullability is `true` that the type reads into a non-nullable property.
 
+A column type that the library's check of the result rejects for the property SHALL be a problem. When the database cannot
+deduce the type of a parameter, the tool SHALL use the type of the C# value in the call chain, when that is known.
 It SHALL compare with a mapped type only for the call chains that the ADONET003 to ADONET005 analyzer analyses. SQL it
 cannot check (not constant, a temporary table that SQL Server reports as such, a parameter type that cannot be deduced)
 SHALL be counted and listed as not checked, with the reason, and SHALL NOT be a problem. Output SHALL be text, or JSON

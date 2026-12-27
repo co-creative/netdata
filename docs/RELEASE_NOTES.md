@@ -22,6 +22,7 @@ The playground can also open a selected SQLite file as a temporary local copy at
 
 - A generated mapper reads a `char` property on SQL Server. It threw `NotSupportedException`.
 - `DateOnly` and `TimeOnly` parameters are sent correctly with `MySql.Data` and `System.Data.SQLite`. These providers sent text in the culture of the thread, and dropped the seconds of a time. With `System.Data.SQLite` the same goes for `DateTimeOffset` and `char`.
+- `DateOnly`, `TimeOnly`, `Guid` and enum parameters work with Oracle. Its provider rejected them.
 - A date or time that is stored as text is read into `DateOnly`, `TimeOnly`, `TimeSpan` and `DateTimeOffset` with every provider, not only with `Microsoft.Data.Sqlite`.
 - `[Key]`, `[Column]` and `[DatabaseGenerated]` on a property also count for an override of it, as `[NotMapped]` does.
 - `netsql` does not repeat the value of an unknown argument, which can be a connection string.
