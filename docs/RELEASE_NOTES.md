@@ -6,6 +6,12 @@ The playground includes an opt-in browser storage experiment that saves SQLite s
 
 The playground can also open a selected SQLite file as a temporary local copy at `/finance.db` for snippets. The copy is discarded on reload and does not change the original.
 
+## Unreleased
+
+### Fixed
+
+- **One record that cannot be mapped no longer stops the source generator.** A `[MapFromDataRecord]` record without a constructor that takes its init-only properties (a non-positional or derived record) made the generator fail with warning CS8785, so no type in the project got a mapper. That record is now error [`ADONET006`](ANALYZERS.md#adonet006-record-cannot-be-created-through-its-constructor), and the other types get their mapper.
+
 ## 8.0.0-preview.2
 
 Released 2026-12-26.
@@ -41,7 +47,7 @@ Breaking: source and binary. [Migrating to 8.0](MIGRATING_TO_8.md) gives what to
 - **Warning `ADONET002`**: a `[MapFromDataRecord]` type, or a type that contains it, is not `partial`, so it does not implement `IMapFromDataRecord<T>`.
 - The generator supports `[MapFromDataRecord]` types nested in other (`partial`) types.
 - **SQL checks at compile time.** An analyzer checks constant SQL passed to `db.Sql(...)` against the rest of the call chain: warning `ADONET003` for a parameter the SQL uses but the chain does not supply, `ADONET004` for a supplied parameter the SQL does not use, and `ADONET005` for a column a `[MapFromDataRecord]` type maps but the `SELECT` list does not return. It stays silent when it cannot see the whole call. A project that treats warnings as errors can fail to build on upgrade; suppress a rule with `#pragma warning disable`, `<NoWarn>` or `dotnet_diagnostic.ADONET004.severity = none` in `.editorconfig`. See [Analyzer warnings](ANALYZERS.md).
-- **A playground on the documentation site.** The [playground](https://jhgbrt.github.io/yadal/playground/) compiles C# in the browser, with the source generator and the analyzer warnings, and runs it against an in-memory SQLite database. Its samples are the runnable examples of these pages, and each of them has a "Try it" link.
+- **A playground on the documentation site.** The [playground](https://co-creative.github.io/netdata/playground/) compiles C# in the browser, with the source generator and the analyzer warnings, and runs it against an in-memory SQLite database. Its samples are the runnable examples of these pages, and each of them has a "Try it" link.
 - **A guide for coding agents.** [For agents](FOR_AGENTS.md) gives the call for each task, the rules, and the fix for each diagnostic and exception. The package contains it as `AGENTS.md`. The site publishes `llms.txt` (an index of the pages), `llms-full.txt` (every page in one file) and the Markdown of each page. For Claude Code, the repository is a plugin marketplace: `/plugin marketplace add co-creative/netdata`, then `/plugin install yadal@yadal`, installs the guide as the skill `yadal`.
 
 ### Changed

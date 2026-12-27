@@ -50,7 +50,7 @@ internal sealed record CompileResult(byte[]? Image, IReadOnlyList<PlaygroundDiag
 /// <summary>
 /// Compiles the reader's code as a console program, as DocumentationSnippetTests compiles the examples: C# preview,
 /// nullable enabled, the implicit usings of a console project, the mapping source generator and the SQL analyzer
-/// (ADONET001-005). The references are the reference assemblies embedded in the playground (see the project file).
+/// (ADONET001-006). The references are the reference assemblies embedded in the playground (see the project file).
 /// </summary>
 internal sealed class SnippetCompiler(IReadOnlyList<MetadataReference> references)
 {

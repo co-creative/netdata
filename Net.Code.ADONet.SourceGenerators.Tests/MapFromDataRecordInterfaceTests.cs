@@ -224,6 +224,41 @@ public class MapFromDataRecordInterfaceTests
     }
 
     [Test]
+    [Arguments("public partial record Person { public int Id { get; init; } public string Name { get; init; } = \"\"; }")]
+    [Arguments("public partial record Person(int Id, string Name) : Base(Id);")]
+    [Arguments("public partial record Person(int Id) { public string Name { get; init; } = \"\"; }")]
+    [Arguments("public partial record Person(int Id, string Name) { public Person(string Name, int Id) : this(Id, Name) { } }")]
+    public async Task RecordWithoutMatchingConstructor_Reports_ADONET006_AndOtherTypesKeepTheirMapper(string declaration)
+    {
+        var source = $$"""
+            using Net.Code.ADONet;
+            namespace My.Namespace;
+
+            public record Base(int Id);
+
+            [MapFromDataRecord]
+            {{declaration}}
+
+            [MapFromDataRecord]
+            public partial record Good(int Id, string Name);
+
+            {{Reader}}
+            """;
+
+        var (result, compilation) = Generated.Run(source);
+
+        var diagnostic = await Assert.That(result.Diagnostics).HasSingleItem();
+        await Assert.That(diagnostic.Id).IsEqualTo("ADONET006");
+        await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Error);
+        await Assert.That(diagnostic.GetMessage()).Contains("'Person'");
+        await Assert.That(diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan)).IsEqualTo("Person");
+        await Assert.That(compilation.GetTypeByMetadataName("My.Namespace.PersonMapper")).IsNull();
+        await Assert.That(compilation.GetTypeByMetadataName("My.Namespace.GoodMapper")).IsNotNull();
+        await Assert.That(compilation.GetTypeByMetadataName("My.Namespace.Good")!.Interfaces.Select(i => i.Name)).Contains("IMapFromDataRecord");
+        await Assert.That(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)).IsEmpty();
+    }
+
+    [Test]
     [Arguments("public record Person(int Id, string Name);", "CS0311")]
     [Arguments("public class Person { public int Id { get; set; } }", "CS0311")]
     [Arguments("public struct Person { public int Id { get; set; } }", "CS0315")]

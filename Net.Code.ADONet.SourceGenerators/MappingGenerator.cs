@@ -58,9 +58,23 @@ namespace Net.Code.ADONet.SourceGenerators
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true);
 
+        internal static readonly DiagnosticDescriptor UnsupportedRecord = new(
+            id: "ADONET006",
+            title: "Record cannot be created through its constructor",
+            messageFormat: "Record '{0}' does not have one constructor whose parameters are its init-only properties; no mapper is generated for it. Declare every mapped property as a constructor parameter of '{0}' itself, or make it a class with settable properties.",
+            category: "Net.Code.ADONet",
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
         private static void GenerateCode(SourceProductionContext context, MapperInfo mapper, bool implementsInterface)
         {
-            var unsupported = mapper.Properties.Where(p => p.Getter is null).ToList();
+            if (mapper.Properties is not { } properties)
+            {
+                context.ReportDiagnostic(Diagnostic.Create(UnsupportedRecord, mapper.Location, mapper.Name));
+                return;
+            }
+
+            var unsupported = properties.Where(p => p.Getter is null).ToList();
             foreach (var p in unsupported)
             {
                 context.ReportDiagnostic(Diagnostic.Create(UnsupportedPropertyType, p.Location, p.Name, p.TypeName, mapper.Name));
@@ -72,7 +86,7 @@ namespace Net.Code.ADONet.SourceGenerators
                 context.ReportDiagnostic(Diagnostic.Create(NotPartial, notPartial.Location, notPartial.Name, mapper.Name));
             }
 
-            var result = SourceGenerationHelper.GenerateExtensionClass(mapper, implementsInterface && mapper.NotPartial is null);
+            var result = SourceGenerationHelper.GenerateExtensionClass(mapper, properties, implementsInterface && mapper.NotPartial is null);
             context.AddSource(result.HintName, result.Text);
         }
     }

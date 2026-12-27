@@ -6,22 +6,12 @@ namespace Net.Code.ADONet.SourceGenerators.Sql;
 /// analyzer and the generated <c>GetOrdinal</c> calls cannot disagree.</summary>
 internal static class MappedColumns
 {
-    /// <summary>The column names, or null when the generator generates no mapper for the type (an unsupported property)
-    /// or its model cannot be built.</summary>
+    /// <summary>The column names, or null when the generator generates no mapper for the type: an unsupported property
+    /// (ADONET001), or a record that cannot be created through its constructor (ADONET006).</summary>
     public static IReadOnlyList<string>? Of(ITypeSymbol type)
     {
-        try
-        {
-            var properties = new MapperInfo(type).Properties.ToList();
-            if (properties.Any(p => p.Getter is null)) return null;
-            // ColumnName already has [Column] and the naming convention applied
-            return properties.Select(p => p.ColumnName).ToList();
-        }
-        catch (InvalidOperationException)
-        {
-            // a record without exactly one constructor that takes all its init-only properties (Single() in MapperInfo),
-            // e.g. a non-positional record: the generator cannot map it either
-            return null;
-        }
+        if (new MapperInfo(type).Properties is not { } properties || properties.Any(p => p.Getter is null)) return null;
+        // ColumnName already has [Column] and the naming convention applied
+        return properties.Select(p => p.ColumnName).ToList();
     }
 }

@@ -10,3 +10,4 @@ ADONET002 | Net.Code.ADONet | Warning | MappingGenerator: type or containing typ
 ADONET003 | Net.Code.ADONet.Sql | Warning | SqlLiteralAnalyzer: SQL parameter is not supplied
 ADONET004 | Net.Code.ADONet.Sql | Warning | SqlLiteralAnalyzer: supplied parameter is not used in the SQL
 ADONET005 | Net.Code.ADONet.Sql | Warning | SqlLiteralAnalyzer: mapped column is not in the SELECT list
+ADONET006 | Net.Code.ADONet | Error | MappingGenerator: record cannot be created through its constructor

@@ -47,8 +47,8 @@ it is picked up. Remove an entry when its change is created.
 ## Found while implementing 8.0 (2026-12-19)
 
 - **Generator limits that 8.0 makes visible.** `[MapFromDataRecord]` types must be `public`; inherited properties are
-  not mapped; a get-only or computed property makes the generated code fail with CS0200; a non-positional record with
-  init-only properties gets no mapper. Under 7.x such types were read through reflection.
+  not mapped; a get-only or computed property makes the generated code fail with CS0200; a non-positional or derived
+  record gets no mapper (ADONET006). Under 7.x such types were read through reflection.
 - **Microsoft.Data.Sqlite in the integration tests.** The `MSSqLite` test class uses `SqLiteDb`, so only
   System.Data.SQLite is covered.
 - **`[Column]` with other attributes.** The generator honours `[Column]` only when it is the property's only

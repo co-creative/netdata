@@ -14,7 +14,7 @@ project is still called yadal, and so are the Claude Code plugin and skill).
 - Library: `Net.Code.ADONet` (`net10.0`, AOT compatible except for `WithParameters(object)`, the CRUD helpers and the
   other reflection-based helpers). It ships the source generator (`Net.Code.ADONet.SourceGenerators`,
   `netstandard2.0`) in `analyzers/dotnet/cs`: `[MapFromDataRecord]` mappers, the `IMapFromDataRecord<T>`
-  implementation the generic read methods require, and the ADONET001 to ADONET005 diagnostics.
+  implementation the generic read methods require, and the ADONET001 to ADONET006 diagnostics.
 - Tests (TUnit): `Net.Code.ADONet.Tests.Unit` and `Net.Code.ADONet.SourceGenerators.Tests` (Verify snapshots), run by
   CI. `DocumentationSnippetTests` compiles every ```` ```csharp ```` block in `docs/` and checks the stated output;
   mark deliberate excerpts ```` ```csharp fragment ````.

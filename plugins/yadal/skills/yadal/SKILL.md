@@ -1,6 +1,6 @@
 ---
 name: yadal
-description: "Use when writing, reviewing or fixing C# code that uses the Net.Code.ADONet library (yadal): code that references Net.Code.ADONet, IDb, Db, db.Sql(, db.StoredProcedure(, [MapFromDataRecord], AsEnumerable, the CRUD helpers or StartRecording, or a build with an ADONET001 to ADONET005 diagnostic or a MappingException. Gives the 8.0 call for each task, the rules to follow, and the fix for each error."
+description: "Use when writing, reviewing or fixing C# code that uses the Net.Code.ADONet library (yadal): code that references Net.Code.ADONet, IDb, Db, db.Sql(, db.StoredProcedure(, [MapFromDataRecord], AsEnumerable, the CRUD helpers or StartRecording, or a build with an ADONET001 to ADONET006 diagnostic or a MappingException. Gives the 8.0 call for each task, the rules to follow, and the fix for each error."
 ---
 
 <!-- Generated from docs/FOR_AGENTS.md by: dotnet run --project Net.Code.ADONet.Site -- docs --skill plugins/yadal/skills/yadal/SKILL.md --guide Net.Code.ADONet/AgentGuide.md. Do not edit. -->
@@ -121,12 +121,13 @@ At compile time:
 
 | Error | Cause | Fix |
 |---|---|---|
-| CS0311, CS0315 on `AsEnumerable<T>()` or `Single<T>()` | `T` has no generated mapper. | Mark `T` `[MapFromDataRecord]` and declare it `public partial`, or pass a mapping function: `AsEnumerable(r => ...)`. |
+| CS0311, CS0315 on `AsEnumerable<T>()` or `Single<T>()` | `T` has no generated mapper. | Mark `T` `[MapFromDataRecord]` and declare it `public partial` (a class or record, not a struct), or pass a mapping function: `AsEnumerable(r => ...)`. |
 | [ADONET001](https://co-creative.github.io/netdata/ANALYZERS.md#adonet001-unsupported-property-type) | A property has a type the generator cannot read. | Use a [supported type](https://co-creative.github.io/netdata/SOURCE_GENERATOR.md#supported-property-types), or a mapping function. |
 | [ADONET002](https://co-creative.github.io/netdata/ANALYZERS.md#adonet002-type-is-not-partial) | The type, or a type that contains it, is not `partial`. | Declare each of them `partial`. |
 | [ADONET003](https://co-creative.github.io/netdata/ANALYZERS.md#adonet003-sql-parameter-is-not-supplied) | The SQL uses a parameter that the call does not supply. | Supply it, or remove it from the SQL. |
 | [ADONET004](https://co-creative.github.io/netdata/ANALYZERS.md#adonet004-supplied-parameter-is-not-used) | The call supplies a parameter that the SQL does not use. | Remove it, or use it in the SQL. |
 | [ADONET005](https://co-creative.github.io/netdata/ANALYZERS.md#adonet005-mapped-column-is-not-selected) | The `SELECT` list does not return a column that the type maps. | Select the column, or remove the property. |
+| [ADONET006](https://co-creative.github.io/netdata/ANALYZERS.md#adonet006-record-cannot-be-created-through-its-constructor) | A record does not have one constructor that takes its init-only properties: a non-positional or derived record. | Declare every property in the record's own parameter list, or use a mapping function. |
 
 At run time:
 
@@ -143,7 +144,7 @@ At run time:
 
 | Database | What to do |
 |---|---|
-| SQL Server | `SqlClientFactory.Instance`. Inside a transaction, pass it to every command. Bulk copy and table-valued parameters: [SQL Server extras](https://co-creative.github.io/netdata/SQL_SERVER.md). |
+| SQL Server | `SqlClientFactory.Instance`. A transaction begun with `db.BeginTransactionAsync()` is attached to every command; one started on `db.Connection` must be passed to each. Bulk copy and table-valued parameters: [SQL Server extras](https://co-creative.github.io/netdata/SQL_SERVER.md). |
 | PostgreSQL | `new Db(dataSource)` with an `NpgsqlDataSource`, or `NpgsqlFactory.Instance`. Columns are lower case: `[MapFromDataRecord(ColumnNamingConvention = NamingConvention.lowercase)]` reads `UnitPrice` from `unit_price`. |
 | Oracle | Parameters are `:name` in the SQL. Columns are upper case: `[MapFromDataRecord(ColumnNamingConvention = NamingConvention.UPPERCASE)]` reads `UnitPrice` from `UNIT_PRICE`. |
 | DB2 | Columns are upper case, as for Oracle. |

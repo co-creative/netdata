@@ -114,12 +114,13 @@ At compile time:
 
 | Error | Cause | Fix |
 |---|---|---|
-| CS0311, CS0315 on `AsEnumerable<T>()` or `Single<T>()` | `T` has no generated mapper. | Mark `T` `[MapFromDataRecord]` and declare it `public partial`, or pass a mapping function: `AsEnumerable(r => ...)`. |
+| CS0311, CS0315 on `AsEnumerable<T>()` or `Single<T>()` | `T` has no generated mapper. | Mark `T` `[MapFromDataRecord]` and declare it `public partial` (a class or record, not a struct), or pass a mapping function: `AsEnumerable(r => ...)`. |
 | [ADONET001](ANALYZERS.md#adonet001-unsupported-property-type) | A property has a type the generator cannot read. | Use a [supported type](SOURCE_GENERATOR.md#supported-property-types), or a mapping function. |
 | [ADONET002](ANALYZERS.md#adonet002-type-is-not-partial) | The type, or a type that contains it, is not `partial`. | Declare each of them `partial`. |
 | [ADONET003](ANALYZERS.md#adonet003-sql-parameter-is-not-supplied) | The SQL uses a parameter that the call does not supply. | Supply it, or remove it from the SQL. |
 | [ADONET004](ANALYZERS.md#adonet004-supplied-parameter-is-not-used) | The call supplies a parameter that the SQL does not use. | Remove it, or use it in the SQL. |
 | [ADONET005](ANALYZERS.md#adonet005-mapped-column-is-not-selected) | The `SELECT` list does not return a column that the type maps. | Select the column, or remove the property. |
+| [ADONET006](ANALYZERS.md#adonet006-record-cannot-be-created-through-its-constructor) | A record does not have one constructor that takes its init-only properties: a non-positional or derived record. | Declare every property in the record's own parameter list, or use a mapping function. |
 
 At run time:
 
@@ -136,7 +137,7 @@ At run time:
 
 | Database | What to do |
 |---|---|
-| SQL Server | `SqlClientFactory.Instance`. Inside a transaction, pass it to every command. Bulk copy and table-valued parameters: [SQL Server extras](SQL_SERVER.md). |
+| SQL Server | `SqlClientFactory.Instance`. A transaction begun with `db.BeginTransactionAsync()` is attached to every command; one started on `db.Connection` must be passed to each. Bulk copy and table-valued parameters: [SQL Server extras](SQL_SERVER.md). |
 | PostgreSQL | `new Db(dataSource)` with an `NpgsqlDataSource`, or `NpgsqlFactory.Instance`. Columns are lower case: `[MapFromDataRecord(ColumnNamingConvention = NamingConvention.lowercase)]` reads `UnitPrice` from `unit_price`. |
 | Oracle | Parameters are `:name` in the SQL. Columns are upper case: `[MapFromDataRecord(ColumnNamingConvention = NamingConvention.UPPERCASE)]` reads `UnitPrice` from `UNIT_PRICE`. |
 | DB2 | Columns are upper case, as for Oracle. |
