@@ -112,6 +112,28 @@ namespace Shop;
 public partial record Product(int Id, decimal? UnitPrice);
 ```
 
+The record reads the query as it is. This example runs in the [playground](https://co-creative.github.io/netdata/playground/?sample=cli/record), against SQLite; `netsql` itself needs a connection to SQL Server or PostgreSQL, so it does not run in the browser:
+
+```csharp
+using Microsoft.Data.Sqlite;
+using Net.Code.ADONet;
+
+using var db = new Db("Data Source=:memory:", SqliteFactory.Instance);
+db.Execute("CREATE TABLE product (id INTEGER PRIMARY KEY, unit_price REAL)");
+db.Execute("INSERT INTO product VALUES (1, 2.5), (2, NULL)");
+
+foreach (var product in db.Sql("SELECT id, unit_price FROM product").AsEnumerable<Product>())
+{
+    Console.WriteLine($"{product.Id}: {product.UnitPrice?.ToString() ?? "no price"}");
+}
+// 1: 2.5
+// 2: no price
+
+// written by: netsql record Product "SELECT id, unit_price FROM product"
+[MapFromDataRecord(ColumnNamingConvention = NamingConvention.lowercase)]
+public partial record Product(int Id, decimal? UnitPrice);
+```
+
 A property is nullable unless the column is `not null` for certain; remove the `?` where you know better. When one [naming convention](SOURCE_GENERATOR.md#column-names) covers every column the record uses it; otherwise a property whose name differs from its column gets `[Column]`. A column without a name needs an alias in the SQL, and a type that a [generated mapper cannot read](SOURCE_GENERATOR.md#supported-property-types), such as `geography`, needs a conversion.
 
 ## check

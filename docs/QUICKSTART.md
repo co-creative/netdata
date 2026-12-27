@@ -73,5 +73,6 @@ Run it with `dotnet run`. Or run it without installing anything: the "Try it" li
 
 - [Commands and parameters](COMMANDS.md): every way to run a command.
 - [Reading results](READING.md): generated mappers, your own mapping function, multiple result sets.
+- [The netsql command](CLI.md): let a tool write the record for a query, and check your SQL against the database.
 - [CRUD helpers](CRUD.md): insert, update and delete objects without writing the SQL.
 - [Connections and lifetime](CONNECTIONS.md): how to create a `Db` in a web application or with dependency injection.

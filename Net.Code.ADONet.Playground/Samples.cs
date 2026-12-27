@@ -21,7 +21,7 @@ internal static partial class Samples
     private static readonly string[] PageOrder =
     [
         "QUICKSTART.md", "index.md", "COMMANDS.md", "READING.md", "MAPPING.md", "SOURCE_GENERATOR.md", "ANALYZERS.md",
-        "CRUD.md", "TRANSACTIONS.md", "CONNECTIONS.md", "PROVIDERS.md", "LOGGING.md", "TESTING.md",
+        "CRUD.md", "TRANSACTIONS.md", "CONNECTIONS.md", "PROVIDERS.md", "LOGGING.md", "TESTING.md", "CLI.md",
     ];
 
     private static readonly Lazy<IReadOnlyList<Sample>> Loaded = new(Load);

@@ -59,6 +59,30 @@ public partial record Person(int Id, string Name, int? Age);
 </div>
 </section>
 
+<section>
+<div class="wrap split">
+<div>
+<h2>Ask your database</h2>
+<p class="lead">The <a href="CLI.html"><code>netsql</code></a> command shows what a query takes and returns, and writes the record that reads it.</p>
+<p>It also checks every SQL text in a project against the real schema, on your machine or in CI. It works with SQL Server and PostgreSQL, and never runs the SQL you give it. Coding agents get the same facts through its <a href="MCP.html">MCP server</a>.</p>
+<p><a href="CLI.html">The netsql command →</a></p>
+</div>
+<div>
+
+```sh
+dotnet tool install -g Net.Code.ADONet.Tool --version {{version}}
+netsql record Product "SELECT id, unit_price FROM product"
+```
+
+```csharp fragment
+[MapFromDataRecord(ColumnNamingConvention = NamingConvention.lowercase)]
+public partial record Product(int Id, decimal? UnitPrice);
+```
+
+</div>
+</div>
+</section>
+
 <section class="band">
 <div class="wrap split">
 <div>

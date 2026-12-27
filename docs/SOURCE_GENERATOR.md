@@ -97,6 +97,8 @@ A property of any other type is reported as error `ADONET001`, and no mapper is 
 
 The analyzer in the same package also checks constant SQL against the parameters and the target type of the call (`ADONET003` to `ADONET005`, and `ADONET007`). [Analyzer warnings](ANALYZERS.md) describes every diagnostic, with an example and the fix.
 
+For SQL Server and PostgreSQL, [`netsql record`](CLI.md#record) writes the type for a query, with the types, nullability and column names of the database.
+
 ## Trimming and Native AOT
 
 The library is marked AOT-compatible, and the methods that cannot be are annotated with `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]`. In a project with `<PublishAot>true</PublishAot>` or `<PublishTrimmed>true</PublishTrimmed>`, the compiler warns where you use them.
