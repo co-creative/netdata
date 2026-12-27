@@ -2,7 +2,9 @@
 
 ## Purpose
 TBD - created by archiving change command-recording. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Start and stop a recording
 `IDb.StartRecording(RecordingOptions? options = null)` SHALL return a `CommandRecording` that records every command the `Db` executes from that moment until the recording is disposed, whether the `CommandBuilder` was created before or after the start. Starting a recording while another one on the same `Db` is active SHALL throw `InvalidOperationException`. Commands executed after disposal SHALL NOT be recorded; the entries recorded so far SHALL stay readable.
 
@@ -89,3 +91,13 @@ Each `DbBatch` a CRUD helper sends (up to 100 commands) SHALL be recorded as one
 - **WHEN** a command has a `DateTime` parameter given as `createdAt`, and the options replace the value of parameter `createdAt` with `<now>`
 - **THEN** the text shows `createdAt (DateTime, Input) = <now>`, and `Commands` still holds the real value
 
+### Requirement: Transactions in a recording
+Beginning a transaction through the `Db`, and committing or rolling it back through its scope, SHALL each be an entry of
+kind begin-transaction, commit or rollback, with the outcome completed or the exception type. Disposing a scope that was
+neither committed nor rolled back SHALL be recorded as a rollback. In the text, such an entry SHALL be a header line only,
+with the isolation level when one was asked for: `#1 begin-transaction (Serializable): completed`. A transaction started on
+`db.Connection` SHALL NOT be recorded.
+
+#### Scenario: Rolled back
+- **WHEN** a recorded unit of work begins a transaction, deletes a row and rolls back
+- **THEN** the text shows `#1 begin-transaction: completed`, the delete as `#2`, and `#3 rollback: completed`

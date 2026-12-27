@@ -2,7 +2,9 @@
 
 ## Purpose
 TBD - created by archiving change sql-literal-analyzer. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Analysable call chains
 The analyzer SHALL analyse a call chain only when it is a single expression that starts with `IDb.Sql(sql)` where `sql` is a compile-time constant, ends in an execution method of `CommandBuilder` (`AsEnumerable`, `Single`, `AsMultiResultSet`, `AsScalar`, `AsNonQuery`, `AsReader`, or their async forms), contains between them only `WithParameter`, `WithParameters`, `WithTimeout` and `InTransaction` calls, and every parameter call in it is `WithParameter` with a constant name (any overload, including the SQL Server table-valued overload) or `WithParameters(arg)` where the static type of `arg` is an anonymous type, a struct or a sealed class. For any other chain it SHALL report nothing.
 
@@ -117,3 +119,27 @@ When the chain reads the result into a `[MapFromDataRecord]` type (`AsEnumerable
 - **WHEN** `Order` is `[MapFromDataRecord(ColumnNamingConvention = NamingConvention.UPPERCASE)]` with property `OrderId`, and the SQL is `SELECT ORDER_ID FROM ORDERS`
 - **THEN** no diagnostic is reported for `OrderId`
 
+### Requirement: ADONET005 for multiple result sets
+For `AsMultiResultSet` and `AsMultiResultSetAsync`, when the SQL consists only of `SELECT` statements separated by `;`, each
+returning a result set, the analyzer SHALL compare each `SELECT` list with the type for that result set, under the rules for
+a single result set. Otherwise it SHALL report nothing.
+
+#### Scenario: Column missing in the second result set
+- **WHEN** `SELECT Id FROM A; SELECT Id FROM Product` is read with `AsMultiResultSet<A, Product>()`, and `Product` maps `Price`
+- **THEN** ADONET005 is reported, naming `Price` and `Product`
+
+#### Scenario: Another statement in between
+- **WHEN** the SQL has an `UPDATE` before the `SELECT` statements
+- **THEN** no ADONET005 is reported
+
+### Requirement: Too few result sets (ADONET007)
+The analyzer SHALL report warning ADONET007 when `AsMultiResultSet` reads more result sets than constant SQL has `SELECT`
+statements. It SHALL report nothing when the SQL contains any other statement, or statements not separated by `;`.
+
+#### Scenario: One SELECT
+- **WHEN** `db.Sql("SELECT Id FROM A").AsMultiResultSet<A, B>()` is compiled
+- **THEN** ADONET007 is reported on the SQL
+
+#### Scenario: Uncertain
+- **WHEN** the SQL is `EXEC GetAll`
+- **THEN** nothing is reported

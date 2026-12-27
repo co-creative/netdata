@@ -2,7 +2,9 @@
 
 ## Purpose
 TBD - created by archiving change strict-mapping-errors. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Generated types describe their columns
 For every type that implements `IMapFromDataRecord<T>` through the source generator, the static `Columns` member SHALL return one `MappedColumn` per mapped property, with the column name as the generated mapper looks it up (after `[Column]` and the naming convention), the property's CLR type without `Nullable<>`, and whether the property accepts `NULL`.
 
@@ -61,14 +63,37 @@ For a `Db` whose configuration has `CheckColumnTypes` set to false, as `DbConfig
 - **THEN** the message names `Product`, says that column `Name` is missing, lists `Nme` as a result column that
   `Product` does not map, and contains `SELECT Id, Nme FROM Product`
 
-### Requirement: Reflection mapping reports the same errors
-The reflection mapping used by the CRUD helpers SHALL run the same check, with columns derived from the type's constructor parameters, or else its properties with a public getter and setter, and the mapping convention, matched exactly, then ignoring case, then through the convention's `FromDb`, and SHALL throw `MappingException` in the same cases.
+### Requirement: Numeric columns that might not fit
+For the generic read methods, a numeric field type SHALL be compatible with a numeric property type only when every value
+of the field type fits the property type exactly, or when the `Db`'s configuration has `AllowNarrowingConversions`, as
+`DbConfig.Oracle` has. A 16-bit integer SHALL be compatible with a `byte` property. The message SHALL say to use a wider
+property type or a `CAST`. The reflection mapping of the CRUD helpers SHALL accept every numeric type.
+
+#### Scenario: bigint into int
+- **WHEN** on SQL Server, PostgreSQL or MySQL a `bigint` column is read into an `int` property
+- **THEN** a `MappingException` is thrown before the first row, also when there are no rows
+
+#### Scenario: Oracle
+- **WHEN** on Oracle a `NUMBER(18,0)` column is read into an `int` property
+- **THEN** no `MappingException` is thrown
+
+#### Scenario: Wider property
+- **WHEN** a `smallint` column is read into a `decimal` property
+- **THEN** no `MappingException` is thrown
+
+### Requirement: Date and time columns
+A column with a date SHALL be readable into another type with a date, and a time of day into another time. Another pair of
+different date and time types SHALL fail with `MappingException` before the first row; a `DateTimeOffset` column SHALL be
+readable only into a `DateTimeOffset`, except on Oracle, whose provider converts it.
+
+#### Scenario: A time for a DateTime
+- **WHEN** a `time` column is mapped to a `DateTime` property
+- **THEN** the read throws `MappingException` before the first row
+
+### Requirement: CRUD helpers report the same errors
+`SelectOne`, `SelectAll` and their async forms SHALL check the result as the generic read methods do, and SHALL throw
+`MappingException` in the same cases.
 
 #### Scenario: CRUD helper with an incompatible column
 - **WHEN** `SelectAll<Person>()` runs on SQL Server against a table whose column `Salary` is `nvarchar` and `Person.Salary` is `decimal`
 - **THEN** it throws `MappingException` that names `Person` and the column `Salary`
-
-#### Scenario: Reflection mapping with a missing column
-- **WHEN** the reflection mapping reads `SELECT Id FROM Person` into a `Person` that also maps `Name`
-- **THEN** it throws `MappingException` that lists `Name` as missing
-

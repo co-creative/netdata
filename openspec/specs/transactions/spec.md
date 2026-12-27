@@ -80,3 +80,25 @@ begun through the `Db` is active, executing a command with a different transacti
 - **WHEN** a caller starts a transaction with `db.Connection.BeginTransaction()` and executes a command without
   `InTransaction`
 - **THEN** the command does not get the transaction, as before this change
+
+### Requirement: Deadlock on MySQL
+When a command or a read in the transaction begun through the `Db` fails with MySQL error 1213, that transaction SHALL be
+treated as ended by the database: later commands and `Commit` SHALL throw `InvalidOperationException` until the scope is
+disposed.
+
+#### Scenario: Caught deadlock
+- **WHEN** a command fails as deadlock victim, and the caller catches the error, executes an insert and commits
+- **THEN** both throw `InvalidOperationException`, and nothing of the unit of work is stored
+
+### Requirement: A transaction that ended outside its scope
+When the transaction begun through the `Db` has ended without its scope being committed, rolled back or disposed, and the
+provider shows it (`DbTransaction.Connection` is null), executing a command, batch or bulk copy on the `Db`, and beginning
+a transaction, SHALL throw `InvalidOperationException` until the scope is disposed. The command SHALL NOT be executed.
+
+#### Scenario: Rolled back by SQL Server
+- **WHEN** a statement in the transaction fails with `XACT_ABORT` on, the caller catches the error and executes an insert
+- **THEN** the insert throws `InvalidOperationException` and no row of the unit of work is stored
+
+#### Scenario: After disposing the scope
+- **WHEN** that scope is disposed
+- **THEN** commands run again, without a transaction, and a new transaction can be begun

@@ -18,3 +18,11 @@ property type or a `CAST`. The reflection mapping of the CRUD helpers SHALL acce
 - **WHEN** a `smallint` column is read into a `decimal` property
 - **THEN** no `MappingException` is thrown
 
+### Requirement: Date and time columns
+A column with a date SHALL be readable into another type with a date, and a time of day into another time. Another pair of
+different date and time types SHALL fail with `MappingException` before the first row; a `DateTimeOffset` column SHALL be
+readable only into a `DateTimeOffset`, except on Oracle, whose provider converts it.
+
+#### Scenario: A time for a DateTime
+- **WHEN** a `time` column is mapped to a `DateTime` property
+- **THEN** the read throws `MappingException` before the first row
