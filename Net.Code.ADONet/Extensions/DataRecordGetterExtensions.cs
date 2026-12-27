@@ -87,7 +87,13 @@ public static class DataRecordGetterExtensions
         private TypeCode Source(int i, Type target)
         {
             var type = record.GetFieldType(i);
-            return type == target || ConvertsNumbers(record) ? TypeCode.Empty : Type.GetTypeCode(type);
+            if (type == target) return TypeCode.Empty;
+            if (!ConvertsNumbers(record)) return Type.GetTypeCode(type);
+            // Oracle's GetDouble refuses a BINARY_FLOAT. The field type is not enough to recognize one: it is also float
+            // for a NUMBER(5,2), which GetFloat would round.
+            return target == typeof(double) && type == typeof(float) && record.GetDataTypeName(i) == "BinaryFloat"
+                ? TypeCode.Single
+                : TypeCode.Empty;
         }
 
         private byte GetBit(int i) => record.GetBoolean(i) ? (byte)1 : (byte)0;
