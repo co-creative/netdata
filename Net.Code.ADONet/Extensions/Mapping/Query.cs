@@ -118,12 +118,17 @@ internal static class QueryFactory<T>
         => Nullable.GetUnderlyingType(type) is Type underlying ? $"{underlying.Name}?" : type.Name;
 
     internal static string SELECTALL(MappingConvention convention) => Get(convention).SelectAll;
-    internal static string SELECTONE(MappingConvention convention) => Get(convention).Select;
+    internal static string SELECTONE(MappingConvention convention) => WithKey(convention).Select;
     internal static string INSERT(MappingConvention convention) => Get(convention).Insert;
     internal static string UPDATE(MappingConvention convention) => NonKeyProperties.Any()
-        ? Get(convention).Update
+        ? WithKey(convention).Update
         : throw new InvalidOperationException($"{typeof(T).Name} has only key properties, so there is nothing to update.");
-    internal static string DELETE(MappingConvention convention) => Get(convention).Delete;
+    internal static string DELETE(MappingConvention convention) => WithKey(convention).Delete;
+
+    private static Query WithKey(MappingConvention convention) => KeyProperties.Length > 0
+        ? Get(convention)
+        : throw new InvalidOperationException($"{typeof(T).Name} has no key property. Mark a property that has a column [Key], or name it Id or {typeof(T).Name}Id.");
+
     internal static string COUNT(MappingConvention convention) => Get(convention).Count;
 
     static readonly ConcurrentDictionary<MappingConvention, Query> cache = new();

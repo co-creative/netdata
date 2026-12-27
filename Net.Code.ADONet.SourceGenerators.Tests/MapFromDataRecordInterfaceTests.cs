@@ -305,6 +305,9 @@ public class MapFromDataRecordInterfaceTests
     [Arguments("public partial record Person(int Id, string Name) { [NotMapped] public decimal Share { get; set; } }")]
     [Arguments("public partial record Person(int Id, [property: NotMapped] decimal Share, string Name, [property: NotMapped] string? Tags = null);")]
     [Arguments("public partial class Person : Base { public string Name { get; set; } = \"\"; }")]
+    [Arguments("public partial class Person { public int Id { get; set; } public string Name { get; set; } = \"\"; [NotMapped] public required decimal Share { get; set; } [NotMapped] public required string Later { get; set; } }")]
+    [Arguments("public partial record Person(int Id, string Name) { [NotMapped] public required decimal Share { get; init; } }")]
+    [Arguments("public partial class Person : VirtualBase { public override decimal Share { get; set; } public string Name { get; set; } = \"\"; }")]
     public async Task NotMappedProperty_NeedsNoColumn(string declaration)
     {
         var (assembly, diagnostics) = Generated.Compile($$"""
@@ -313,6 +316,7 @@ public class MapFromDataRecordInterfaceTests
             namespace My.Namespace;
 
             public class Base { public int Id { get; set; } [NotMapped] public decimal Share { get; set; } }
+            public class VirtualBase { public int Id { get; set; } [NotMapped] public virtual decimal Share { get; set; } }
 
             [MapFromDataRecord]
             {{declaration}}

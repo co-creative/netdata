@@ -49,11 +49,14 @@ public static class DataRecordExtensions
             // convention: if there is only a constructor with parameters for all properties
             // assume basic 'record-like' class
             var constructors = type.GetConstructors();
-            var constructor = constructors.Length == 1 ? constructors.SingleOrDefault(c => c.Parameters().SequenceEqual(properties.Select(p => (p.Name, p.PropertyType)))) : null;
+            // a [NotMapped] property takes part only when it is a parameter
+            var names = constructors.Length == 1 ? constructors[0].GetParameters().Select(p => p.Name).ToHashSet() : [];
+            var parameterProperties = properties.Where(p => TypeExtensions.IsMapped(p) || names.Contains(p.Name)).ToArray();
+            var constructor = constructors.Length == 1 ? constructors.SingleOrDefault(c => c.Parameters().SequenceEqual(parameterProperties.Select(p => (p.Name, p.PropertyType)))) : null;
 
             // the same check as for generated mappers: the columns of the constructor parameters, or of the
             // properties that are set (public getter and setter: the ones the CRUD helpers select)
-            var mappedProperties = constructor is null ? properties.Where(p => TypeExtensions.IsReadable(p) && TypeExtensions.IsWritable(p)) : properties;
+            var mappedProperties = constructor is null ? properties.Where(p => TypeExtensions.IsReadable(p) && TypeExtensions.IsWritable(p)) : parameterProperties;
             mappedProperties = mappedProperties.Where(TypeExtensions.IsMapped);
             var columns = mappedProperties
                 .Select(p => new MappedColumn(
@@ -90,7 +93,7 @@ public static class DataRecordExtensions
             {
                 // resolve column ordinals and per-parameter converters once, not for every row
                 // -1 for a [NotMapped] property: its parameter gets the default value
-                var ordinals = properties.Select(p => TypeExtensions.IsMapped(p) ? reader.GetColumnOrdinal(p, type, config.MappingConvention) : -1).ToArray();
+                var ordinals = parameterProperties.Select(p => TypeExtensions.IsMapped(p) ? reader.GetColumnOrdinal(p, type, config.MappingConvention) : -1).ToArray();
                 var parameters = constructor.GetParameters();
                 var converters = parameters.Select(p => CreateConverter(p.ParameterType)).ToArray();
                 // a NULL for a non-nullable value type parameter is an error, as it is for a property setter

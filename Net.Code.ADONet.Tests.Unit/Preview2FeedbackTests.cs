@@ -27,6 +27,10 @@ public enum SmallEnum : byte { A, B }
 [MapFromDataRecord] public partial record BoolValue(bool V);
 public class PartlyMapped { public int Id { get; set; } public string? Name { get; set; } [NotMapped] public decimal Share { get; set; } }
 public record PartlyMappedRecord(int Id, [property: NotMapped] decimal Share, string? Name);
+public record BodyNotMapped(int Id, string? Name) { [NotMapped] public int Later { get; set; } [NotMapped] public string Label => Id + Name; }
+public class VirtualNotMapped { [NotMapped] public virtual int Later { get; set; } }
+public class OverrideNotMapped : VirtualNotMapped { public int Id { get; set; } public override int Later { get; set; } }
+public class NoKey { public string? Name { get; set; } [Key, NotMapped] public int Id { get; set; } }
 public record BoolStored(int Id, bool Flag);
 
 public record TextStored(int Id, Guid Code, DateOnly Day, TimeOnly Clock, TimeSpan Duration, DateTimeOffset Stamp, decimal Price);
@@ -272,6 +276,25 @@ public class Preview2FeedbackTests
 
         db.Insert([new PartlyMappedRecord(1, 5, "a")]);
         await Assert.That(db.SelectAll<PartlyMappedRecord>().Single()).IsEqualTo(new PartlyMappedRecord(1, 0, "a"));
+    }
+
+    [Test]
+    public async Task NotMapped_in_a_record_body_and_on_an_overridden_property()
+    {
+        using var db = Sqlite("CREATE TABLE BodyNotMapped (Id INTEGER, Name TEXT); CREATE TABLE OverrideNotMapped (Id INTEGER)");
+        db.Insert([new BodyNotMapped(1, "a") { Later = 5 }]);
+        await Assert.That(db.SelectOne<BodyNotMapped>(1)).IsEqualTo(new BodyNotMapped(1, "a"));
+        db.Insert([new OverrideNotMapped { Id = 1, Later = 5 }]);
+        await Assert.That(db.SelectAll<OverrideNotMapped>().Single().Later).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task A_type_without_a_key_column_says_so()
+    {
+        using var db = Sqlite("CREATE TABLE NoKey (Name TEXT)");
+        db.Insert([new NoKey { Name = "a" }]);
+        foreach (var act in new Action[] { () => db.Update([new NoKey()]), () => db.Delete([new NoKey()]), () => db.SelectOne<NoKey>(1) })
+            await Assert.That((await Assert.That(act).ThrowsExactly<InvalidOperationException>())!.Message).Contains("has no key property");
     }
 
     // ---- result sets

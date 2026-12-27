@@ -33,6 +33,14 @@ namespace Net.Code.ADONet.SourceGenerators
                 builder.WriteLine($"var {OrdinalVariable(p)} = record.GetOrdinal(\"{p.ColumnName}\");");
             }
 
+            void WriteRequired()
+            {
+                foreach (var (name, typeName) in mapper.RequiredNotMapped)
+                {
+                    builder.WriteLine($"{name} = default({typeName})!,");
+                }
+            }
+
             if (mapper.IsRecord)
             {
                 builder.Write($"return new {mapper.FullName} (");
@@ -40,7 +48,7 @@ namespace Net.Code.ADONet.SourceGenerators
                 builder.Write(string.Join(",", mapper.ConstructorArguments.Select(a => a.Property is { } p ? GetValueExpression(p, mapper) : $"default({a.TypeName})!")));
 
                 var initialized = mapper.Properties.Where(p => !p.IsConstructorParameter).ToList();
-                if (initialized.Count == 0)
+                if (initialized.Count == 0 && mapper.RequiredNotMapped.Count == 0)
                 {
                     builder.WriteLine(");");
                 }
@@ -51,6 +59,7 @@ namespace Net.Code.ADONet.SourceGenerators
                     {
                         builder.WriteLine($"{p.Name} = {GetValueExpression(p, mapper)},");
                     }
+                    WriteRequired();
                     builder.WriteClosingBracket(true);
                 }
             }
@@ -63,6 +72,7 @@ namespace Net.Code.ADONet.SourceGenerators
                 {
                     builder.WriteLine($"{p.Name} = {GetValueExpression(p, mapper)},");
                 }
+                WriteRequired();
                 builder.WriteClosingBracket(true);
             }
 
@@ -338,7 +348,11 @@ namespace Net.Code.ADONet.SourceGenerators
             ];
         }
 
-        private static bool IsMapped(IPropertySymbol property) => !property.GetAttributes().Any(a => a.AttributeClass is
+        // [NotMapped] also counts on a property that this one overrides, as for the CRUD helpers
+        private static bool IsMapped(IPropertySymbol property) => !HasNotMapped(property)
+            && (property.OverriddenProperty is not { } overridden || IsMapped(overridden));
+
+        private static bool HasNotMapped(IPropertySymbol property) => property.GetAttributes().Any(a => a.AttributeClass is
         {
             Name: "NotMappedAttribute",
             ContainingNamespace: var ns
@@ -348,6 +362,12 @@ namespace Net.Code.ADONet.SourceGenerators
         public IReadOnlyList<(PropertyInfo? Property, string TypeName)> ConstructorArguments => type.IsRecord && GetConstructor(type) is { } constructor
             ? constructor.Parameters.Select(pa => ((PropertyInfo?)Properties.FirstOrDefault(p => p.IsConstructorParameter && p.Name == pa.Name), pa.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))).ToList()
             : [];
+
+        /// <summary>The required properties without a column: C# wants them set, so they get the default of their type.</summary>
+        public IReadOnlyList<(string Name, string TypeName)> RequiredNotMapped { get; } = GetAllProperties(type)
+            .Where(p => p.IsRequired && !IsMapped(p) && IsSettable(p, type))
+            .Select(p => (p.Name, p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)))
+            .ToList();
 
         /// <summary>The mapped properties: a record's constructor parameters, in their order, then the properties to set.</summary>
         public IReadOnlyList<PropertyInfo> Properties { get; } = GetProperties(type);

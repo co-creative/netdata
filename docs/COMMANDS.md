@@ -47,7 +47,7 @@ db.Sql("SELECT * FROM Product WHERE Price BETWEEN @min AND @max")
 
 ### One at a time
 
-`WithParameter(name, value)` adds one parameter, or replaces the value if a parameter with that name is already there. `null` is sent as `DBNull.Value`, without a type. SQL Server refuses that for a `varbinary` column: pass `DbType.Binary` for a `byte[]` that can be null, as in `WithParameter("data", data, DbType.Binary)`. `WithParameters` knows the type of the property, and does this itself.
+`WithParameter(name, value)` adds one parameter, or replaces the value if a parameter with that name is already there. `null` is sent as `DBNull.Value`, without a type. SQL Server refuses that for a `varbinary` column: pass `DbType.Binary` for a `byte[]` that can be null, as in `WithParameter("data", data, DbType.Binary)`. `WithParameters` knows the type of the property, and does this itself. It sends every public property, also one marked `[NotMapped]`.
 
 When the provider should not infer the type, give it: `WithParameter(name, value, DbType.String, size: 100)`. A fixed size for strings and binary values also lets SQL Server reuse the query plan for values of different lengths.
 
