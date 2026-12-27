@@ -11,5 +11,5 @@
 ## 2. Docs and delivery
 
 - [x] 2.1 Docs, release notes, migration page; regenerate the skill and `AgentGuide.md`
-- [ ] 2.2 Build, format, tests; Integration green in CI on every provider
+- [x] 2.2 Build, format, tests; Integration green in CI on every provider
 - [ ] 2.3 Retest by the preview tester
