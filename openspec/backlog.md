@@ -8,12 +8,10 @@ it is picked up. Remove an entry when its change is created.
 8.0.0 ships `streamline-api-v8`, `strict-mapping-errors`, `sql-literal-analyzer`, `agent-docs` and
 `command-recording` in one release. These came up in the same discussion and wait until after 8.0.
 
-- **Schema snapshot and SQL checked against it.** A command-line tool pulls the database schema into a checked-in
-  file (`schema.json`); the analyzer checks constant SQL against it (tables, columns, types, nullability), and could
-  derive parameter and result types. Start with one provider (SQL Server or PostgreSQL) and ask the database to
-  describe the query (`sp_describe_first_result_set`, PostgreSQL `PREPARE`) instead of parsing SQL. A `check`
-  command could run every query against a disposable database and report plans (full scans). Build the CLI with
-  System.CommandLine.
+- **SQL checked offline against a schema snapshot.** The analyzer checks constant SQL against the checked-in file that
+  `yadal schema` writes (change `database-tool`): tables, columns, types, nullability. This means resolving SQL
+  ourselves, so wait until `yadal check`, which asks the database, turns out not to be enough. `yadal check` could also
+  report query plans (full scans).
 - **CRUD helpers on generated metadata.** Generate table, key and column metadata for `[MapFromDataRecord]` types
   (building on `IMapFromDataRecord<T>.Columns` from `strict-mapping-errors`) so that `Insert`, `Update`, `Delete`,
   `SelectOne`, `SelectAll` and `Count` stop using reflection and become AOT-safe.
