@@ -180,10 +180,29 @@ public class Db : IDb
     // Throws when the transaction ended outside its scope: the server rolled it back after an error (SQL Server with
     // XACT_ABORT, a deadlock victim), or it was ended on the provider's object. Forgetting it would run the rest of the
     // unit of work outside a transaction, where every command commits by itself. Noticed where ADO.NET then sets its
-    // Connection to null (SqlClient, Oracle, SQLite); Npgsql and the MySQL providers keep it.
-    private DbTransaction? ActiveTransaction => _scope is { } scope && HasNoConnection(scope.Transaction)
+    // Connection to null (SqlClient, Oracle, SQLite), and from the error on MySQL (CommandFailed). Npgsql keeps the
+    // Connection, but PostgreSQL itself rejects every command until the rollback.
+    private DbTransaction? ActiveTransaction => _scope is { } scope && (scope.IsRolledBackByDatabase || HasNoConnection(scope.Transaction))
         ? throw new InvalidOperationException("The transaction begun through this Db has ended, but not through its scope: the database rolled it back after an error, or it was committed or rolled back on the provider's object. Dispose the scope before executing other commands.")
         : _scope?.Transaction;
+
+    /// <summary>
+    /// Called with every exception of a command or batch. MySQL rolls back the whole transaction of a deadlock victim, but
+    /// its providers keep showing the transaction as active: only the error tells.
+    /// </summary>
+    internal void CommandFailed(DbTransaction? transaction, Exception exception)
+    {
+        if (_scope is { } scope && ReferenceEquals(scope.Transaction, transaction) && IsMySqlDeadlock(exception))
+            scope.IsRolledBackByDatabase = true;
+    }
+
+    // MySql.Data and MySqlConnector both have a MySqlException, with the server's error number under this key.
+    private static bool IsMySqlDeadlock(Exception exception)
+    {
+        const int deadlock = 1213; // ER_LOCK_DEADLOCK
+        return exception is DbException && exception.GetType().Name == "MySqlException"
+            && exception.Data["Server Error Code"] is int and deadlock;
+    }
 
     // System.Data.SQLite and Npgsql throw ObjectDisposedException from Connection once the transaction is disposed.
     private static bool HasNoConnection(DbTransaction transaction)
@@ -333,7 +352,7 @@ public class Db : IDb
                     entry?.CompleteNonQuery(rowsAffected);
                     total = AddRowCount(total, rowsAffected);
                 }
-                catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+                catch (Exception e) when (Failed(batch, entry, e))
                 {
                     throw;
                 }
@@ -370,7 +389,7 @@ public class Db : IDb
                     entry?.CompleteNonQuery(rowsAffected);
                     total = AddRowCount(total, rowsAffected);
                 }
-                catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+                catch (Exception e) when (Failed(batch, entry, e))
                 {
                     throw;
                 }
@@ -393,6 +412,14 @@ public class Db : IDb
 
     // -1 is "no count" (SQL Server with SET NOCOUNT ON), and stays so for the whole operation
     internal static int AddRowCount(int total, int rowsAffected) => total < 0 || rowsAffected < 0 ? -1 : total + rowsAffected;
+
+    // for an exception filter, as in CommandBuilder: always false
+    private bool Failed(DbBatch batch, RecordedCommand? entry, Exception exception)
+    {
+        entry?.RecordFailure(exception);
+        CommandFailed(batch.Transaction, exception);
+        return false;
+    }
 
     // one entry per DbBatch sent, with the parameters of each of its commands
     private RecordedCommand? BeginBatch(DbBatch batch, string sql)

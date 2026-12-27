@@ -122,7 +122,7 @@ At compile time:
 | [ADONET003](https://co-creative.github.io/netdata/ANALYZERS.md#adonet003-sql-parameter-is-not-supplied) | The SQL uses a parameter that the call does not supply. | Supply it, or remove it from the SQL. |
 | [ADONET004](https://co-creative.github.io/netdata/ANALYZERS.md#adonet004-supplied-parameter-is-not-used) | The call supplies a parameter that the SQL does not use. | Remove it, or use it in the SQL. |
 | [ADONET005](https://co-creative.github.io/netdata/ANALYZERS.md#adonet005-mapped-column-is-not-selected) | The `SELECT` list does not return a column that the type maps. | Select the column, or remove the property. |
-| [ADONET006](https://co-creative.github.io/netdata/ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper) | A mapper cannot create the type; the message says why. Often a non-positional or derived record. | Declare every property in the record's own parameter list, or use a mapping function. |
+| [ADONET006](https://co-creative.github.io/netdata/ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper) | A mapper cannot create the type; the message says why. Often a class without a parameterless constructor. | Make it a positional record, or use a mapping function. |
 
 At run time:
 

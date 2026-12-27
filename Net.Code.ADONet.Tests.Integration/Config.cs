@@ -16,6 +16,8 @@ namespace Net.Code.ADONet.Tests.Integration
             ["OracleMaster"] = $@"Data Source=localhost:1521/FREE;DBA Privilege=SYSDBA;User Id=SYS;Password={Password}",
             ["SqLite"] = @"Data Source=:memory:",
             ["SqLiteMaster"] = @"Data Source=:memory:",
+            ["MSSqLite"] = @"Data Source=:memory:",
+            ["MSSqLiteMaster"] = @"Data Source=:memory:",
             ["MySql"] = $@"Server=localhost;Database={DatabaseName};Uid=root;Pwd=root;",
             ["MySqlMaster"] = $@"Server=localhost;Uid=root;Pwd=root;",
             ["PostgreSql"] = $@"Server=localhost;Port=5432;Database={DatabaseName.ToLower()};User ID=postgres;Password={Password}",

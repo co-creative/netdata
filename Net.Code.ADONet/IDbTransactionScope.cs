@@ -6,7 +6,7 @@ namespace Net.Code.ADONet;
 /// A transaction begun through <see cref="IDb.BeginTransaction"/>. While it is active, every command the Db executes
 /// runs in it. Commit or roll it back through this object, and dispose it: disposing a transaction that was neither
 /// committed nor rolled back rolls it back. Either way, the Db stops using the transaction and a new one can begin.
-/// When the database itself ends the transaction (SQL Server does after some errors), every command of the Db throws
+/// When the database itself ends the transaction (SQL Server does after some errors, MySQL after a deadlock), every command of the Db throws
 /// <see cref="InvalidOperationException"/> until the scope is disposed.
 /// </summary>
 public interface IDbTransactionScope : IDisposable, IAsyncDisposable
@@ -40,10 +40,17 @@ internal sealed class DbTransactionScope(Db owner, DbTransaction transaction) : 
 
     public bool IsCompleted { get; private set; }
 
+    /// <summary>Whether an error showed that the database rolled the transaction back (see <see cref="Db.CommandFailed"/>).</summary>
+    internal bool IsRolledBackByDatabase { get; set; }
+
     public void Commit()
     {
         ThrowIfCompleted();
-        Record(RecordedCommandKind.Commit, transaction.Commit);
+        Record(RecordedCommandKind.Commit, () =>
+        {
+            ThrowIfRolledBack();
+            transaction.Commit();
+        });
         End();
         transaction.Dispose();
     }
@@ -51,7 +58,11 @@ internal sealed class DbTransactionScope(Db owner, DbTransaction transaction) : 
     public async Task CommitAsync(CancellationToken cancellationToken = default)
     {
         ThrowIfCompleted();
-        await RecordAsync(RecordedCommandKind.Commit, () => transaction.CommitAsync(cancellationToken)).ConfigureAwait(false);
+        await RecordAsync(RecordedCommandKind.Commit, () =>
+        {
+            ThrowIfRolledBack();
+            return transaction.CommitAsync(cancellationToken);
+        }).ConfigureAwait(false);
         End();
         await transaction.DisposeAsync().ConfigureAwait(false);
     }
@@ -119,6 +130,13 @@ internal sealed class DbTransactionScope(Db owner, DbTransaction transaction) : 
     {
         IsCompleted = true;
         owner.Ended(this);
+    }
+
+    // MySQL would accept the commit, of nothing. SqlClient throws by itself.
+    private void ThrowIfRolledBack()
+    {
+        if (IsRolledBackByDatabase)
+            throw new InvalidOperationException("The transaction cannot be committed: the database rolled it back after an error.");
     }
 
     private void ThrowIfCompleted()

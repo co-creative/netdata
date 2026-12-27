@@ -336,7 +336,6 @@ public class SqlLiteralAnalyzerTests
     [Test]
     [Arguments("AsEnumerable(r => r.ToProduct())")]
     [Arguments("AsScalar()")]
-    [Arguments("AsMultiResultSet<Product, Product>()")]
     public void Adonet005_OtherReads_Silent(string read)
         => AssertReports(Body($$"""_ = db.Sql("SELECT Id, Name FROM Product").{{read}};""", Product));
 
@@ -362,6 +361,26 @@ public class SqlLiteralAnalyzerTests
             [MapFromDataRecord(ColumnNamingConvention = NamingConvention.UPPERCASE)]
             public partial class Order { public int OrderId { get; set; } public string CustomerName { get; set; } = ""; }
             """), "ADONET005:CUSTOMER_NAME");
+
+    [Test]
+    [Arguments("SELECT Id, Name FROM Product; SELECT Id FROM Product;", "ADONET005:Price,ADONET005:Name,ADONET005:Price")]
+    [Arguments("SELECT Id, Name, Price FROM Product; SELECT Id, Name FROM Product", "ADONET005:Price")]
+    [Arguments("SELECT * FROM Product; SELECT Id, Name FROM Product", "ADONET005:Price")]
+    // a third result set is not read
+    [Arguments("SELECT * FROM Product; SELECT * FROM Product; SELECT Id FROM Product", "")]
+    // not certain which result set is which
+    [Arguments("SELECT Id FROM Product SELECT Id FROM Product", "")]
+    [Arguments("UPDATE Product SET Name = 'x'; SELECT Id FROM Product; SELECT Id FROM Product", "")]
+    [Arguments("SELECT Id INTO #t FROM Product; SELECT Id FROM Product; SELECT Id FROM Product", "")]
+    [Arguments("DECLARE @x INT; SELECT @x = Id FROM Product; SELECT Id FROM Product; SELECT Id FROM Product", "")]
+    [Arguments("WITH c AS (SELECT 1 AS Id) SELECT Id FROM c; SELECT Id FROM Product", "")]
+    public void Adonet005_MultiResultSet(string sql, string expected)
+    {
+        var reports = expected.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var read in new[] { "AsMultiResultSet<Product, Product>()", "AsMultiResultSetAsync<Product, Product>()", "AsMultiResultSet(ProductMapper.ToProduct, ProductMapper.ToProduct)" })
+            AssertReports(Body($$"""_ = db.Sql("{{sql}}").{{read}};""", Product), reports);
+        AssertReports(Body($$"""_ = db.Sql("{{sql}}").AsMultiResultSet(r => r.GetInt32(0), r => r.GetInt32(0));""", Product));
+    }
 
     [Test]
     public void Adonet005_ColumnAttribute()

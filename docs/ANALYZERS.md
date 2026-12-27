@@ -9,7 +9,7 @@ The package includes a source generator and an analyzer. They report these diagn
 | [`ADONET003`](#adonet003-sql-parameter-is-not-supplied) | Warning | The SQL uses a parameter that the call does not supply. |
 | [`ADONET004`](#adonet004-supplied-parameter-is-not-used) | Warning | The call supplies a parameter that the SQL does not use. |
 | [`ADONET005`](#adonet005-mapped-column-is-not-selected) | Warning | The `SELECT` list does not return a column that the target type maps. |
-| [`ADONET006`](#adonet006-type-cannot-be-created-by-a-mapper) | Error | A mapper cannot create the `[MapFromDataRecord]` type, for example a record without a constructor for its properties. |
+| [`ADONET006`](#adonet006-type-cannot-be-created-by-a-mapper) | Error | A mapper cannot create the `[MapFromDataRecord]` type, for example a class without a parameterless constructor. |
 
 ## ADONET001: unsupported property type
 
@@ -42,16 +42,15 @@ No mapper is generated for the type, and the message says why. Other types are n
 
 ```csharp fragment
 [MapFromDataRecord]
-public partial record Product // ADONET006
+public partial class Product(int id) // ADONET006: no constructor without parameters
 {
-    public int Id { get; init; }
-    public string Name { get; init; } = "";
+    public int Id { get; } = id;
 }
 ```
 
 | Type | Fix |
 |---|---|
-| A record without exactly one constructor whose parameters are its init-only properties, by name and type: a non-positional record as above, or one that passes a property on to a base record | Declare every property in the record's own parameter list, `record Product(int Id, string Name)`, or make it a class with settable properties. |
+| A record whose constructors have a parameter that is not one of its properties, by name and type; or with two such constructors with as many parameters | Make it a positional record, `record Product(int Id, string Name)`. |
 | A class without an accessible constructor without parameters | Add one, or make it a record. |
 | An abstract type | Mark the types that derive from it. |
 | A generic type, or one inside a generic type | Use a type without type parameters. |
@@ -107,7 +106,7 @@ db.Sql("SELECT Id, Name FROM Product") // ADONET005: 'Product' maps column 'Pric
 
 At run time this query fails, because the generated mapper looks up every column it maps. Fix: add the column to the `SELECT` list, or remove the property from the type.
 
-ADONET005 runs when the chain reads into a `[MapFromDataRecord]` type with `AsEnumerable<T>()`, `Single<T>()`, their async forms, or `AsEnumerable(ProductMapper.ToProduct)`. The SQL must be one `SELECT` statement with a list it can read: it uses the same column names as the generated mapper (`[Column]` and `ColumnNamingConvention` included), takes the name of an item from `AS alias`, a trailing alias or the last part of `t.Column`, and compares names ignoring case. It reports nothing for `SELECT *`, `t.*`, an expression without an alias, or a statement that starts with `WITH`.
+ADONET005 runs when the chain reads into a `[MapFromDataRecord]` type with `AsEnumerable<T>()`, `Single<T>()`, their async forms, or `AsEnumerable(ProductMapper.ToProduct)`. The SQL must be one `SELECT` statement with a list it can read. With `AsMultiResultSet` it compares each `SELECT` with the type for its result set, when the SQL consists of `SELECT` statements separated by `;`. It reads a list as follows: it uses the same column names as the generated mapper (`[Column]` and `ColumnNamingConvention` included), takes the name of an item from `AS alias`, a trailing alias or the last part of `t.Column`, and compares names ignoring case. It reports nothing for `SELECT *`, `t.*`, an expression without an alias, or a statement that starts with `WITH`.
 
 ## Suppressing a warning
 

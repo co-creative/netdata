@@ -58,7 +58,7 @@ A `Db` has one transaction at a time: `BeginTransaction` throws `InvalidOperatio
 
 SQL Server rolls the whole transaction back after some errors: any run-time error with `SET XACT_ABORT ON`, and being chosen as the victim of a deadlock. If your code catches that error and goes on, the rest of the work would run outside the transaction and be committed by itself. So every command of the `Db` throws `InvalidOperationException` until you dispose the scope. Let the exception leave the `using` block, and start the whole unit of work again.
 
-PostgreSQL rejects commands itself after an error in a transaction, and Oracle only rolls back the statement that failed. MySQL also rolls back the transaction of a deadlock victim, but its providers do not show it: do not catch a deadlock (error 1213) inside the transaction there.
+PostgreSQL rejects commands itself after an error in a transaction, and Oracle only rolls back the statement that failed. MySQL also rolls back the transaction of a deadlock victim. Its providers keep showing that transaction as active, so the `Db` recognizes the error (1213), and commands and `Commit` throw as on SQL Server. It cannot see an error in code that uses the connection or a reader from `AsReader` directly.
 
 ## A transaction on the connection
 

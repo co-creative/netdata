@@ -1,0 +1,11 @@
+## 1. Implementation
+
+- [x] 1.1 Generator: inherited and body properties; tests
+- [x] 1.2 MySQL deadlock; unit tests, and an integration test with a real deadlock
+- [x] 1.3 ADONET005 for `AsMultiResultSet`; tests
+- [x] 1.4 Integration tests on Microsoft.Data.Sqlite
+
+## 2. Docs and delivery
+
+- [x] 2.1 Docs, release notes, migration page; regenerate the skill and `AgentGuide.md`
+- [ ] 2.2 Tests, format and Integration green on every provider

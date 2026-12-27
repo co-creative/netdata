@@ -181,7 +181,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
         }
         using (reader)
         {
-            while (reader.Read())
+            while (Read(reader, null))
                 yield return selector(reader);
         }
     }
@@ -206,7 +206,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
         using (reader)
         {
             CheckColumns<T>(reader);
-            while (reader.Read())
+            while (Read(reader, null))
                 yield return T.Map(reader);
         }
     }
@@ -231,7 +231,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
         using (reader)
         {
             var mapper = reader.GetMapper<T>(config, Command.CommandText);
-            while (reader.Read())
+            while (Read(reader, null))
                 yield return mapper(reader);
         }
     }
@@ -258,7 +258,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -282,7 +282,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -307,7 +307,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -333,7 +333,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count, result.Item5.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -358,7 +358,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -380,7 +380,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -402,7 +402,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -424,7 +424,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count, result.Item5.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -534,7 +534,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
     /// </summary>
     public T Single<T>() where T : IMapFromDataRecord<T> => AsEnumerable<T>().Single();
 
-    private Executor Execute => new(Command, logger ?? NullLogger.Instance, LogParameterValues);
+    private Executor Execute => new(Command, logger ?? NullLogger.Instance, LogParameterValues, Owner);
 
     /// <summary>
     /// Whether the parameter values are logged (at Trace level), or only their names. Set from <see cref="Db.LogParameterValues"/>.
@@ -588,8 +588,21 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             yield break;
         }
         await using var _ = reader.ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        while (true)
+        {
+            // not a helper method: that would be a second state machine for every row
+            bool hasRow;
+            try
+            {
+                hasRow = await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception e) when (Failed(Owner, Command, null, e))
+            {
+                throw;
+            }
+            if (!hasRow) yield break;
             yield return selector(reader);
+        }
     }
 
     /// <summary>
@@ -611,8 +624,21 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
         }
         await using var _ = reader.ConfigureAwait(false);
         CheckColumns<T>(reader);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        while (true)
+        {
+            // not a helper method: that would be a second state machine for every row
+            bool hasRow;
+            try
+            {
+                hasRow = await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception e) when (Failed(Owner, Command, null, e))
+            {
+                throw;
+            }
+            if (!hasRow) yield break;
             yield return T.Map(reader);
+        }
     }
 
     /// <inheritdoc cref="AsEnumerableByReflection{T}()"/>
@@ -630,8 +656,21 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
         }
         await using var _ = reader.ConfigureAwait(false);
         var map = reader.GetMapper<T>(config, Command.CommandText);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        while (true)
+        {
+            // not a helper method: that would be a second state machine for every row
+            bool hasRow;
+            try
+            {
+                hasRow = await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception e) when (Failed(Owner, Command, null, e))
+            {
+                throw;
+            }
+            if (!hasRow) yield break;
             yield return map(reader);
+        }
     }
 
     /// <inheritdoc cref="Single{T}()"/>
@@ -658,7 +697,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -686,7 +725,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -716,7 +755,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -748,7 +787,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count, result.Item5.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -773,7 +812,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -799,7 +838,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -826,7 +865,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -854,7 +893,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             entry?.CompleteRowsRead([result.Item1.Count, result.Item2.Count, result.Item3.Count, result.Item4.Count, result.Item5.Count]);
             return result;
         }
-        catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
@@ -872,5 +911,5 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
     /// <summary>Disposes the underlying command.</summary>
     public void Dispose() => Command.Dispose();
 
-    private AsyncExecutor ExecuteAsync => new(Command, logger ?? NullLogger.Instance, LogParameterValues);
+    private AsyncExecutor ExecuteAsync => new(Command, logger ?? NullLogger.Instance, LogParameterValues, Owner);
 }

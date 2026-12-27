@@ -224,9 +224,7 @@ public class MapFromDataRecordInterfaceTests
     }
 
     [Test]
-    [Arguments("public partial record Person { public int Id { get; init; } public string Name { get; init; } = \"\"; }")]
-    [Arguments("public partial record Person(int Id, string Name) : Base(Id);")]
-    [Arguments("public partial record Person(int Id) { public string Name { get; init; } = \"\"; }")]
+    [Arguments("public partial record Person { public Person(string other) { } public int Id { get; init; } }")]
     [Arguments("public partial record Person(int Id, string Name) { public Person(string Name, int Id) : this(Id, Name) { } }")]
     [Arguments("public abstract partial record Person(int Id);")]
     [Arguments("public partial record Person<T>(int Id);")]
@@ -260,6 +258,43 @@ public class MapFromDataRecordInterfaceTests
         await Assert.That(compilation.GetTypeByMetadataName("My.Namespace.GoodMapper")).IsNotNull();
         await Assert.That(compilation.GetTypeByMetadataName("My.Namespace.Good")!.Interfaces.Select(i => i.Name)).Contains("IMapFromDataRecord");
         await Assert.That(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)).IsEmpty();
+    }
+
+    [Test]
+    [Arguments("public partial record Person { public int Id { get; init; } public string Name { get; init; } = \"\"; }")]
+    [Arguments("public partial record Person { public required int Id { get; init; } public required string Name { get; set; } }")]
+    [Arguments("public partial record Person(int Id) { public string Name { get; init; } = \"\"; }")]
+    [Arguments("public partial record Person(int Id) { public string Name { get; set; } = \"\"; public string Label => Id + Name; }")]
+    [Arguments("public partial record Person(int Id, string Name) { public Person(int Id) : this(Id, \"\") { } }")]
+    [Arguments("public partial record Person(int Id, string Name) : BaseRecord(Id);")]
+    [Arguments("public partial record Person(string Name) : InitRecord;")]
+    [Arguments("public partial record Person(string Name) : BaseRecord(0);")]
+    [Arguments("public partial class Person : BaseClass { public string Name { get; set; } = \"\"; }")]
+    [Arguments("public partial class Person : Middle { public string Name { get; set; } = \"\"; }")]
+    [Arguments("public partial class Person : BaseClass { public new int Id { get; set; } public string Name { get; set; } = \"\"; }")]
+    [Arguments("public partial class Person : VirtualClass { public override int Id => base.Id; public string Name { get; set; } = \"\"; }")]
+    public async Task InheritedAndBodyProperties_AreMapped(string declaration)
+    {
+        var (assembly, diagnostics) = Generated.Compile($$"""
+            using Net.Code.ADONet;
+            namespace My.Namespace;
+
+            public record BaseRecord(int Id);
+            public abstract record InitRecord { public int Id { get; init; } }
+            public class BaseClass { public int Id { get; set; } public int Computed => Id; public int Hidden { get; private set; } }
+            public class Middle : BaseClass { }
+            public class VirtualClass { public virtual int Id { get; set; } }
+
+            [MapFromDataRecord]
+            {{declaration}}
+
+            {{Reader}}
+            """);
+        await Assert.That(diagnostics).IsEmpty();
+        var person = assembly.GetType("My.Namespace.Person", throwOnError: true)!;
+        var item = Generated.Read(assembly, person, Row(7, "Alice"));
+        await Assert.That(person.GetProperties().First(p => p.Name == "Id").GetValue(item)).IsEqualTo(7);
+        await Assert.That(person.GetProperty("Name")!.GetValue(item)).IsEqualTo("Alice");
     }
 
     [Test]

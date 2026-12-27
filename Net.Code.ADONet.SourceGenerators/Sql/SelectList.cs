@@ -69,7 +69,50 @@ internal readonly struct SelectList
         if (tokens[0].IsKeyword("WITH")) return Fail(SelectListStatus.CommonTableExpression);
         if (!tokens[0].IsKeyword("SELECT")) return Fail(SelectListStatus.NotSelect);
         if (sql.StatementCount > 1 || HasSecondSelect(tokens)) return Fail(SelectListStatus.MultipleStatements);
+        return ParseSelect(tokens);
+    }
 
+    /// <summary>
+    /// The select list of each statement, when it is certain which result set each one returns: every statement is a
+    /// <c>SELECT</c> with known names or a <c>*</c>, separated by <c>;</c>. Otherwise null: another statement may or may
+    /// not return a result set, as <c>SELECT … INTO</c> and <c>SELECT @x = …</c> do not.
+    /// </summary>
+    internal static IReadOnlyList<SelectList>? ParseAll(SqlText sql)
+    {
+        if (!sql.IsWellFormed) return null;
+        var result = new List<SelectList>();
+        foreach (var statement in Statements(sql.Tokens))
+        {
+            if (!statement[0].IsKeyword("SELECT") || HasSecondSelect(statement) || HasInto(statement)) return null;
+            var select = ParseSelect(statement);
+            if (select.Status is not (SelectListStatus.Ok or SelectListStatus.Star)) return null;
+            result.Add(select);
+        }
+        return result;
+    }
+
+    static IEnumerable<ImmutableArray<SqlToken>> Statements(ImmutableArray<SqlToken> tokens)
+    {
+        var statement = ImmutableArray.CreateBuilder<SqlToken>();
+        foreach (var t in tokens)
+        {
+            if (!t.IsOperator(";"))
+            {
+                statement.Add(t);
+            }
+            else if (statement.Count > 0)
+            {
+                yield return statement.ToImmutable();
+                statement.Clear();
+            }
+        }
+        if (statement.Count > 0) yield return statement.ToImmutable();
+    }
+
+    static bool HasInto(ImmutableArray<SqlToken> tokens) => tokens.Any(t => t.IsKeyword("INTO"));
+
+    static SelectList ParseSelect(ImmutableArray<SqlToken> tokens)
+    {
         var i = SkipModifiers(tokens, 1);
 
         var items = new List<List<SqlToken>>();

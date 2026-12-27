@@ -7,11 +7,11 @@ properties. `[Column]` SHALL name the column also next to other attributes. When
 name, each mapper class SHALL be named after its containing types too.
 
 A type that a mapper cannot create SHALL be reported as error ADONET006 on that type, with the reason, and SHALL NOT
-affect other types: a record without exactly one constructor that takes its init-only properties, a class without an
+affect other types: a record whose constructors take anything else than its properties, a class without an
 accessible parameterless constructor, and an abstract, generic, private or file-local type.
 
 #### Scenario: One unsupported record
-- **WHEN** a project has a record with init-only properties and no matching constructor, and a positional record
+- **WHEN** a project has a record whose only constructor takes a parameter that is not a property, and a positional record
 - **THEN** ADONET006 is reported on the first, and the second gets its mapper
 
 #### Scenario: Computed property

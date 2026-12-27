@@ -37,10 +37,22 @@ namespace Net.Code.ADONet.SourceGenerators
             {
                 builder.Write($"return new {mapper.FullName} (");
 
-                builder.Write(string.Join(",", mapper.Properties.Select(p => GetValueExpression(p, mapper))));
+                builder.Write(string.Join(",", mapper.Properties.Where(p => p.IsConstructorParameter).Select(p => GetValueExpression(p, mapper))));
 
-                builder.WriteLine(");");
-
+                var initialized = mapper.Properties.Where(p => !p.IsConstructorParameter).ToList();
+                if (initialized.Count == 0)
+                {
+                    builder.WriteLine(");");
+                }
+                else
+                {
+                    builder.WriteLine(")").WriteOpeningBracket();
+                    foreach (var p in initialized)
+                    {
+                        builder.WriteLine($"{p.Name} = {GetValueExpression(p, mapper)},");
+                    }
+                    builder.WriteClosingBracket(true);
+                }
             }
             else
             {
@@ -110,8 +122,11 @@ namespace Net.Code.ADONet.SourceGenerators
         }
     }
 
-    class PropertyInfo(IPropertySymbol symbol, NamingConvention convention)
+    class PropertyInfo(IPropertySymbol symbol, NamingConvention convention, ITypeSymbol mappedType, bool isConstructorParameter)
     {
+        /// <summary>Passed to the constructor (of a record); otherwise set in the object initializer.</summary>
+        public bool IsConstructorParameter { get; } = isConstructorParameter;
+
         public string Name { get; } = symbol.Name;
 
         /// <summary>The column the mapper looks up (after [Column] and the naming convention).</summary>
@@ -129,7 +144,9 @@ namespace Net.Code.ADONet.SourceGenerators
         public string? Getter { get; } = GetGetter(UnwrapNullable(symbol.Type));
         public bool Nullable { get; } = symbol.Type.NullableAnnotation is NullableAnnotation.Annotated;
         public bool IsValueType { get; } = symbol.Type.IsValueType;
-        public Location? Location { get; } = symbol.Locations.FirstOrDefault();
+
+        /// <summary>The property, or the mapped type for a property it inherits: that may be in another assembly.</summary>
+        public Location? Location { get; } = (SymbolEqualityComparer.Default.Equals(symbol.ContainingType, mappedType) ? symbol : (ISymbol)mappedType).Locations.FirstOrDefault();
 
         private static ITypeSymbol UnwrapNullable(ITypeSymbol type) => type switch
         {
@@ -210,8 +227,8 @@ namespace Net.Code.ADONet.SourceGenerators
             if (type.IsAbstract)
                 return "it is abstract. Mark the types that derive from it instead.";
             if (type.IsRecord)
-                return GetRecordProperties(type) is null
-                    ? "it does not have one constructor whose parameters are its init-only properties. Declare every mapped property as a constructor parameter of the record itself, or make it a class with settable properties."
+                return GetConstructor(type) is null
+                    ? "it does not have one accessible constructor whose parameters are properties of the record, with the same name and type. Make it a positional record, or use a mapping function."
                     : null;
             return ((INamedTypeSymbol)type).InstanceConstructors.Any(c => c.Parameters.Length == 0 && IsAccessible(c))
                 ? null
@@ -260,34 +277,62 @@ namespace Net.Code.ADONet.SourceGenerators
         private static bool IsPartial(ITypeSymbol type) => type.DeclaringSyntaxReferences
             .Any(r => r.GetSyntax() is TypeDeclarationSyntax d && d.Modifiers.Any(SyntaxKind.PartialKeyword));
 
-        // The properties of a record in the order of the constructor that takes them all; null when there is no such
-        // constructor, or more than one.
-        private static List<IPropertySymbol>? GetRecordProperties(ITypeSymbol type)
+        // The constructor of a record that takes the most properties, by name and type; null when there is none, or more
+        // than one with as many.
+        private static IMethodSymbol? GetConstructor(ITypeSymbol type)
         {
-            var properties = type.GetMembers().OfType<IPropertySymbol>().Where(p => p is { SetMethod.IsInitOnly: true, GetMethod: not null }).ToList();
+            var properties = GetAllProperties(type).Where(p => p.GetMethod is not null).ToList();
             var constructors = ((INamedTypeSymbol)type).InstanceConstructors
-                .Where(c => c.Parameters.Length == properties.Count)
-                // not the copy constructor, which also has one parameter when the record has one property
+                .Where(IsAccessible)
+                // not the copy constructor
                 .Where(c => !(c.Parameters.Length == 1 && SymbolEqualityComparer.Default.Equals(c.Parameters[0].Type, type)))
                 .Where(c => c.Parameters.All(pa => properties.Any(pr => pr.Name == pa.Name && SymbolEqualityComparer.Default.Equals(pr.Type, pa.Type))))
-                .ToList();
-            return constructors is [var constructor]
-                ? constructor.Parameters.Select(pa => properties.First(pr => pr.Name == pa.Name)).ToList()
-                : null;
+                .GroupBy(c => c.Parameters.Length)
+                .OrderByDescending(g => g.Key)
+                .FirstOrDefault()?.ToList();
+            return constructors is [var constructor] ? constructor : null;
         }
 
-        // The properties of a class that the generated code can set, as the reflection mapping does: not a computed or
-        // get-only property, nor (the analyzer sees the generated code) the generated IMapFromDataRecord<T>.Columns.
-        private static IEnumerable<IPropertySymbol> GetClassProperties(ITypeSymbol type) => type.GetMembers().OfType<IPropertySymbol>()
-            .Where(p => p is { IsStatic: false, IsIndexer: false, SetMethod: { } set } && IsAccessible(set) && p.ExplicitInterfaceImplementations.IsEmpty);
+        // The instance properties of the type, then those it inherits, without the ones that are hidden or overridden. An
+        // override without a setter does not count: the setter it inherits is the one to use.
+        private static List<IPropertySymbol> GetAllProperties(ITypeSymbol type)
+        {
+            var result = new List<IPropertySymbol>();
+            var names = new HashSet<string>();
+            for (var t = type; t is not null; t = t.BaseType)
+            {
+                foreach (var p in t.GetMembers().OfType<IPropertySymbol>())
+                {
+                    if (p is { IsStatic: false, IsIndexer: false, ExplicitInterfaceImplementations.IsEmpty: true }
+                        && !(p is { IsOverride: true, SetMethod: null })
+                        && names.Add(p.Name))
+                        result.Add(p);
+                }
+            }
+            return result;
+        }
+
+        // Whether the generated code can set the property, as the reflection mapping does: not a computed or get-only
+        // property. In another assembly, only a public setter.
+        private static bool IsSettable(IPropertySymbol property, ITypeSymbol type) => property.SetMethod is { } set
+            && (SymbolEqualityComparer.Default.Equals(set.ContainingAssembly, type.ContainingAssembly)
+                ? IsAccessible(set)
+                : set.DeclaredAccessibility == Microsoft.CodeAnalysis.Accessibility.Public);
 
         private static List<PropertyInfo> GetProperties(ITypeSymbol type)
         {
             var convention = ColumnNames.GetNamingConvention(type);
-            return ((type.IsRecord ? GetRecordProperties(type) : GetClassProperties(type)) ?? []).Select(p => new PropertyInfo(p, convention)).ToList();
+            var all = GetAllProperties(type);
+            var parameters = type.IsRecord && GetConstructor(type) is { } constructor
+                ? constructor.Parameters.Select(pa => all.First(pr => pr.Name == pa.Name)).ToList()
+                : [];
+            return [
+                .. parameters.Select(p => new PropertyInfo(p, convention, type, true)),
+                .. all.Where(p => IsSettable(p, type) && parameters.All(pa => pa.Name != p.Name)).Select(p => new PropertyInfo(p, convention, type, false))
+            ];
         }
 
-        /// <summary>The mapped properties; for a record in the order of its constructor's parameters.</summary>
+        /// <summary>The mapped properties: a record's constructor parameters, in their order, then the properties to set.</summary>
         public IReadOnlyList<PropertyInfo> Properties { get; } = GetProperties(type);
 
         public Location? Location { get; } = type.Locations.FirstOrDefault();

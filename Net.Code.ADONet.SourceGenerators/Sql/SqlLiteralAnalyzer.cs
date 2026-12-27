@@ -54,6 +54,8 @@ public sealed class SqlLiteralAnalyzer : DiagnosticAnalyzer
     static readonly ImmutableHashSet<string> TypedReads = ImmutableHashSet.Create(
         "AsEnumerable", "Single", "AsEnumerableAsync", "SingleAsync");
 
+    static readonly ImmutableHashSet<string> MultipleReads = ImmutableHashSet.Create("AsMultiResultSet", "AsMultiResultSetAsync");
+
     /// <summary>Words before a <c>#name</c> that make it a T-SQL temporary table rather than a MySQL comment.</summary>
     static readonly ImmutableHashSet<string> TableKeywords = ImmutableHashSet.Create(StringComparer.OrdinalIgnoreCase,
         "FROM", "INTO", "JOIN", "TABLE", "UPDATE", "INSERT", "DELETE", "EXISTS", "APPLY");
@@ -134,11 +136,20 @@ public sealed class SqlLiteralAnalyzer : DiagnosticAnalyzer
         }
 
         // ADONET005
-        if (MappedType(execute, symbols) is { } type)
+        if (TypedReads.Contains(execute.TargetMethod.Name))
         {
-            var select = sql.GetSelectList();
+            CheckColumns(sql.GetSelectList(), 0);
+        }
+        else if (MultipleReads.Contains(execute.TargetMethod.Name) && sql.GetSelectLists() is { } lists)
+        {
+            for (var i = 0; i < lists.Count; i++)
+                CheckColumns(lists[i], i);
+        }
+
+        void CheckColumns(SelectList select, int resultSet)
+        {
             if (!select.IsKnown || select.Columns.Any(c => c.StartsWith("#", StringComparison.Ordinal))) return;
-            if (MappedColumns.Of(type) is not { } columns) return;
+            if (MappedType(execute, resultSet, symbols) is not { } type || MappedColumns.Of(type) is not { } columns) return;
             var selected = new HashSet<string>(select.Columns, StringComparer.OrdinalIgnoreCase);
             foreach (var column in columns.Where(c => !selected.Contains(c)).Distinct(StringComparer.OrdinalIgnoreCase))
                 context.ReportDiagnostic(Create(ColumnNotSelected, sqlLocation, column, type.Name));
@@ -243,14 +254,15 @@ public sealed class SqlLiteralAnalyzer : DiagnosticAnalyzer
         return names;
     }
 
-    /// <summary>The <c>[MapFromDataRecord]</c> type the chain reads into, or null.</summary>
-    static ITypeSymbol? MappedType(IInvocationOperation execute, Symbols symbols)
+    /// <summary>The <c>[MapFromDataRecord]</c> type the chain reads the given result set into, or null.</summary>
+    static ITypeSymbol? MappedType(IInvocationOperation execute, int resultSet, Symbols symbols)
     {
         var method = execute.TargetMethod;
-        if (symbols.MapFromDataRecord is null || !TypedReads.Contains(method.Name) || method.TypeArguments.Length != 1) return null;
-        var type = method.TypeArguments[0];
+        if (symbols.MapFromDataRecord is null || resultSet >= method.TypeArguments.Length) return null;
+        var type = method.TypeArguments[resultSet];
 
-        var selector = execute.Arguments.FirstOrDefault(a => a.Parameter?.Name == "selector");
+        // AsEnumerable(selector), AsMultiResultSet(map1, map2, …)
+        var selector = execute.Arguments.FirstOrDefault(a => a.Parameter?.Name is "selector" || a.Parameter?.Name == "map" + (resultSet + 1));
         if (selector is not null)
         {
             // only the generated To<Type> method, passed as a method group

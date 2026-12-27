@@ -35,10 +35,19 @@ public partial class CommandBuilder
         _attachedTransaction = requested is null ? transaction : null;
     }
 
+    // For the exception filters around every execution and read: records the failure, and lets the owner see whether it
+    // ended the transaction. Always false: the exception is not caught.
+    private static bool Failed(Db? owner, DbCommand command, RecordedCommand? entry, Exception exception)
+    {
+        entry?.RecordFailure(exception);
+        owner?.CommandFailed(command.Transaction, exception);
+        return false;
+    }
+
     // The rows of a recorded reader: counted, and the entry completed when the enumeration ends or is disposed,
     // after the reader is closed (providers set output parameters then). prepare checks the result and returns the
     // mapping function. An exception thrown while reading or mapping completes the entry as failed.
-    private static IEnumerable<T> RecordedRows<T>(DbDataReader reader, RecordedCommand entry, Func<DbDataReader, Func<IDataRecord, T>> prepare)
+    private IEnumerable<T> RecordedRows<T>(DbDataReader reader, RecordedCommand entry, Func<DbDataReader, Func<IDataRecord, T>> prepare)
     {
         var rows = 0;
         try
@@ -57,7 +66,7 @@ public partial class CommandBuilder
         }
     }
 
-    private static async IAsyncEnumerable<T> RecordedRowsAsync<T>(DbDataReader reader, RecordedCommand entry, Func<DbDataReader, Func<IDataRecord, T>> prepare, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private async IAsyncEnumerable<T> RecordedRowsAsync<T>(DbDataReader reader, RecordedCommand entry, Func<DbDataReader, Func<IDataRecord, T>> prepare, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var rows = 0;
         try
@@ -93,25 +102,25 @@ public partial class CommandBuilder
         }
     }
 
-    private static bool Read(DbDataReader reader, RecordedCommand entry)
+    private bool Read(DbDataReader reader, RecordedCommand? entry)
     {
         try
         {
             return reader.Read();
         }
-        catch (Exception e) when (entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }
     }
 
-    private static async Task<bool> ReadAsync(DbDataReader reader, RecordedCommand entry, CancellationToken cancellationToken)
+    private async Task<bool> ReadAsync(DbDataReader reader, RecordedCommand entry, CancellationToken cancellationToken)
     {
         try
         {
             return await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception e) when (entry.RecordFailure(e))
+        catch (Exception e) when (Failed(Owner, Command, entry, e))
         {
             throw;
         }

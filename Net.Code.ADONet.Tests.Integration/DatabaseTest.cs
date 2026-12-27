@@ -158,10 +158,11 @@ namespace IntegrationTests
         [Test]
         public async Task AsDataTable()
         {
+            // Microsoft.Data.Sqlite reads every integer as long
             var result = _testHelper.PeopleAsDataTable();
-            await Assert.That(result.Rows.OfType<DataRow>().Select(dr => (int)dr["Id"]).ToArray()).IsEquivalentTo(_people.Select(p => p.Id).ToArray(), CollectionOrdering.Matching);
+            await Assert.That(result.Rows.OfType<DataRow>().Select(dr => Convert.ToInt32(dr["Id"])).ToArray()).IsEquivalentTo(_people.Select(p => p.Id).ToArray(), CollectionOrdering.Matching);
             var columnName = _testHelper.GetColumnName<Person>(nameof(Person.OptionalNumber));
-            await Assert.That(result.Rows.OfType<DataRow>().Select(dr => dr.Field<int?>(columnName)).ToArray()).IsEquivalentTo(_people.Select(p => p.OptionalNumber).ToArray(), CollectionOrdering.Matching);
+            await Assert.That(result.Rows.OfType<DataRow>().Select(dr => dr.IsNull(columnName) ? (int?)null : Convert.ToInt32(dr[columnName])).ToArray()).IsEquivalentTo(_people.Select(p => p.OptionalNumber).ToArray(), CollectionOrdering.Matching);
         }
 
         [Test]
@@ -298,8 +299,8 @@ namespace IntegrationTests
         }
         [Property("Database", "MSSQLITE")]
         [InheritsTests]
-        [ClassDataSource<DatabaseFixture<SqLiteDb>>(Shared = SharedType.PerClass)]
-        public class MSSqLite(DatabaseFixture<SqLiteDb> fixture) : DatabaseTest<SqLiteDb>(fixture)
+        [ClassDataSource<DatabaseFixture<MSSqLiteDb>>(Shared = SharedType.PerClass)]
+        public class MSSqLite(DatabaseFixture<MSSqLiteDb> fixture) : DatabaseTest<MSSqLiteDb>(fixture)
         {
         }
         [Property("Database", "MYSQL")]
@@ -307,6 +308,47 @@ namespace IntegrationTests
         [ClassDataSource<DatabaseFixture<MySqlDb>>(Shared = SharedType.PerClass)]
         public class MySql(DatabaseFixture<MySqlDb> fixture) : DatabaseTest<MySqlDb>(fixture)
         {
+            // MySQL rolls back the transaction of a deadlock victim, but the provider keeps showing it as active
+            [Test]
+            public async Task Transaction_OfADeadlockVictim_FailsLaterCommandsAndTheCommit()
+            {
+                var setup = _testHelper.Db;
+                setup.Execute("CREATE TABLE Deadlock (Id INT PRIMARY KEY, V INT NOT NULL)");
+                try
+                {
+                    setup.Execute("INSERT INTO Deadlock VALUES (1, 0), (2, 0)");
+                    using var a = Open();
+                    using var b = Open();
+                    using var txA = a.BeginTransaction();
+                    using var txB = b.BeginTransaction();
+                    a.Execute("UPDATE Deadlock SET V = V + 1 WHERE Id = 1");
+                    b.Execute("UPDATE Deadlock SET V = V + 1 WHERE Id = 2");
+                    // each now waits for the other's row: the server picks one of them as the victim
+                    var waitA = Task.Run(() => Try(a, "UPDATE Deadlock SET V = V + 1 WHERE Id = 2"));
+                    var waitB = Task.Run(() => Try(b, "UPDATE Deadlock SET V = V + 1 WHERE Id = 1"));
+                    var (errorA, errorB) = (await waitA, await waitB);
+                    await Assert.That((errorA is null) != (errorB is null)).IsTrue();
+
+                    var (victim, victimTx, winnerTx) = errorA is null ? (b, txB, txA) : (a, txA, txB);
+                    await Assert.That(() => victim.Execute("INSERT INTO Deadlock VALUES (3, 0)")).ThrowsExactly<InvalidOperationException>();
+                    await Assert.That(() => victimTx.Commit()).ThrowsExactly<InvalidOperationException>();
+                    winnerTx.Commit();
+                    victimTx.Dispose();
+
+                    await Assert.That(victim.Sql("SELECT V FROM Deadlock ORDER BY Id").AsEnumerable(r => r.GetInt32(0))).IsEquivalentTo([1, 1]);
+                }
+                finally
+                {
+                    setup.Execute("DROP TABLE Deadlock");
+                }
+
+                static Db Open() => new(Net.Code.ADONet.Tests.Integration.Configuration.ConnectionStrings["MySql"], global::MySql.Data.MySqlClient.MySqlClientFactory.Instance);
+                static Exception? Try(IDb db, string sql)
+                {
+                    try { db.Execute(sql); return null; }
+                    catch (System.Data.Common.DbException e) { return e; }
+                }
+            }
         }
         [Property("Database", "POSTGRES")]
         [InheritsTests]

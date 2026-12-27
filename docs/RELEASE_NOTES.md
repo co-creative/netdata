@@ -6,6 +6,21 @@ The playground includes an opt-in browser storage experiment that saves SQLite s
 
 The playground can also open a selected SQLite file as a temporary local copy at `/finance.db` for snippets. The copy is discarded on reload and does not change the original.
 
+## Unreleased
+
+### Breaking
+
+- **The source generator maps inherited properties.** They silently kept their default values. A query must now return a column for each of them, or the read throws `MappingException`.
+- **The source generator maps every settable property of a record**, also those in its body, which it ignored. Records without a positional parameter list, and records that derive from another record, no longer report `ADONET006`.
+
+### Added
+
+- `ADONET005` also checks `AsMultiResultSet`: each `SELECT` against the type for its result set.
+
+### Fixed
+
+- **MySQL: a deadlock inside a transaction no longer lets the rest of the work through.** The server rolls the transaction back, but the provider keeps showing it as active, so later commands were committed by themselves and `Commit` succeeded. Both now throw `InvalidOperationException` until the scope is disposed.
+
 ## 8.0.0-preview.3
 
 Released 2026-12-27.

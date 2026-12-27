@@ -107,6 +107,9 @@ internal sealed class SqlText
 
     public SelectList GetSelectList() => SelectList.Parse(this);
 
+    /// <summary>The select list of each result set, or null when it is not certain what each statement returns.</summary>
+    public IReadOnlyList<SelectList>? GetSelectLists() => SelectList.ParseAll(this);
+
     static int CountStatements(ImmutableArray<SqlToken> tokens)
     {
         var count = 0;

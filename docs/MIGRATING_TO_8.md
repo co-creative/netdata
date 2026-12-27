@@ -47,8 +47,8 @@ Check these differences when you switch a type to a generated mapper:
 
 - The column naming convention comes from `[MapFromDataRecord(ColumnNamingConvention = ...)]`, not from the `Db`. For Oracle and DB2 set `NamingConvention.UPPERCASE`, for PostgreSQL `NamingConvention.lowercase`; see [Column names](SOURCE_GENERATOR.md#column-names).
 - A class gets every property from a column, so every property needs a column in the query. The reflection mapping skipped properties without a column.
-- The generator maps the properties the type declares itself: properties inherited from a base class keep their default values. Computed and get-only properties are not mapped, as before.
-- A record needs one constructor that takes all its init-only properties. A non-positional record, or one that derives from a record with properties, is error [`ADONET006`](ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper); so are other types a mapper cannot create.
+- Inherited properties are mapped, so they need a column too. Computed and get-only properties are not mapped, as before.
+- A class needs a constructor without parameters; other types that a mapper cannot create are error [`ADONET006`](ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper).
 - A numeric column must always fit the property: a `bigint` column no longer reads into an `int` property, nor a `decimal` column into a `double`. Use a wider property or a `CAST`; [Numbers](MAPPING.md#numbers) has the table. `COUNT(*)` is a `bigint` on PostgreSQL and MySQL. Oracle is exempt.
 - Each column is read with the typed getter for the property (`GetInt32`, ...), and the provider converts the value where it can. The reflection mapping converted with `Convert.ChangeType`. A column of another category than the property (text for a number) throws `MappingException` before the first row.
 - Only the [supported property types](SOURCE_GENERATOR.md#supported-property-types) can be mapped; others are error `ADONET001`.

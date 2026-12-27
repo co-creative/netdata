@@ -4,9 +4,9 @@ namespace Net.Code.ADONet;
 
 public partial class CommandBuilder
 {
-    // entry: the recording entry of this execution, or null when no recording is active. A failure is recorded
+    // entry: the recording entry of this execution, or null when no recording is active. A failure is noted
     // through an exception filter, which does not catch: the exception reaches the caller unchanged.
-    private record struct Executor(DbCommand Command, ILogger logger, bool logParameterValues)
+    private record struct Executor(DbCommand Command, ILogger logger, bool logParameterValues, Db? owner)
     {
         /// <summary>
         /// executes the query as a datareader; the caller completes the entry
@@ -17,7 +17,7 @@ public partial class CommandBuilder
             {
                 return Prepare().ExecuteReader();
             }
-            catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+            catch (Exception e) when (Failed(owner, Command, entry, e))
             {
                 throw;
             }
@@ -34,7 +34,7 @@ public partial class CommandBuilder
                 entry?.CompleteScalar(value);
                 return value;
             }
-            catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+            catch (Exception e) when (Failed(owner, Command, entry, e))
             {
                 throw;
             }
@@ -51,7 +51,7 @@ public partial class CommandBuilder
                 entry?.CompleteNonQuery(rowsAffected);
                 return rowsAffected;
             }
-            catch (Exception e) when (entry is not null && entry.RecordFailure(e))
+            catch (Exception e) when (Failed(owner, Command, entry, e))
             {
                 throw;
             }
