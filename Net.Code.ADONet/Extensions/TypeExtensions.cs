@@ -21,7 +21,8 @@ internal static class TypeExtensions
         public string GetTableName(MappingConvention convention)
         {
             var attribute = type.GetCustomAttributes(false).OfType<TableAttribute>().FirstOrDefault();
-            return convention.ToDb(attribute?.Name ?? type.Name);
+            // an explicit name is used as written: the convention is for names derived from .NET names
+            return attribute?.Name ?? convention.ToDb(type.Name);
         }
     }
 
@@ -41,7 +42,7 @@ internal static class TypeExtensions
         public string GetColumnName(MappingConvention convention)
         {
             var attribute = property.GetCustomAttributes(true).OfType<ColumnAttribute>().FirstOrDefault();
-            return convention.ToDb(attribute?.Name ?? property.Name);
+            return attribute?.Name ?? convention.ToDb(property.Name);
         }
     }
 }

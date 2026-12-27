@@ -31,6 +31,8 @@ public record BodyNotMapped(int Id, string? Name) { [NotMapped] public int Later
 public class VirtualNotMapped { [NotMapped] public virtual int Later { get; set; } }
 public class OverrideNotMapped : VirtualNotMapped { public int Id { get; set; } public override int Later { get; set; } }
 public class NoKey { public string? Name { get; set; } [Key, NotMapped] public int Id { get; set; } }
+[Table("LegacyOrders")]
+public class ExplicitNames { public int Id { get; set; } [Column("CustName")] public string? Customer { get; set; } public decimal UnitPrice { get; set; } }
 public record BoolStored(int Id, bool Flag);
 
 public record TextStored(int Id, Guid Code, DateOnly Day, TimeOnly Clock, TimeSpan Duration, DateTimeOffset Stamp, decimal Price);
@@ -297,6 +299,16 @@ public class Preview2FeedbackTests
             await Assert.That((await Assert.That(act).ThrowsExactly<InvalidOperationException>())!.Message).Contains("has no key property");
     }
 
+    [Test]
+    public async Task Explicit_table_and_column_names_are_used_as_written()
+    {
+        foreach (var (config, price) in new[] { (DbConfig.PostGreSQL, "unit_price"), (DbConfig.Oracle, "UNIT_PRICE") })
+        {
+            var sql = QueryFactory<ExplicitNames>.Get(config.MappingConvention).SelectAll;
+            await Assert.That(sql).EndsWith($"CustName, {price} FROM LegacyOrders");
+        }
+    }
+
     // ---- result sets
 
     [Test]
@@ -305,11 +317,13 @@ public class Preview2FeedbackTests
         using var db = Sqlite("CREATE TABLE T (V INTEGER)");
         const string one = "SELECT V FROM T";
         const string two = "SELECT V FROM T; SELECT V FROM T";
+#pragma warning disable ADONET007 // the point of this test: too few result sets
         var e = await Assert.That(() => db.Sql(one).AsMultiResultSet<IntValue, IntValue>()).ThrowsExactly<InvalidOperationException>();
         await Assert.That(e!.Message).Contains("returned 1 result set(s), but 2 are read");
         await Assert.That(() => db.Sql(two).AsMultiResultSet(r => 1, r => 1, r => 1)).ThrowsExactly<InvalidOperationException>();
         await Assert.That(() => db.Sql(one).AsMultiResultSetAsync<IntValue, IntValue>()).ThrowsExactly<InvalidOperationException>();
         await Assert.That(() => db.Sql(two).AsMultiResultSetAsync(r => 1, r => 1, r => 1)).ThrowsExactly<InvalidOperationException>();
+#pragma warning restore ADONET007
         // empty result sets are fine
         var (a, b) = db.Sql(two).AsMultiResultSet<IntValue, IntValue>();
         await Assert.That(a.Count + b.Count).IsEqualTo(0);

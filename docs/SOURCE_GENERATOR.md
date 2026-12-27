@@ -42,7 +42,7 @@ The interface is implemented explicitly, so `Product` gets no new public member,
 
 A class is created through its parameterless constructor, a record through the constructor that takes the most of its properties. Every other property that the generated code can set, inherited ones included, is set from its column. Properties that it cannot set (computed, get-only, private setter, static) are not mapped, nor are properties marked `[NotMapped]`. Such a property that is `required`, or a constructor parameter of a record, gets the default value of its type. A type that a mapper cannot create is error [`ADONET006`](ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper).
 
-`Columns` describes the columns `Map` reads, in the same order: one `MappedColumn(Name, Type, Nullable)` per property, with the column name after `[Column]` and the naming convention, the property type without `Nullable<>`, and whether the property accepts `NULL`. For `Product` above it holds `("Id", typeof(int), false)`, `("Name", typeof(string), false)`, `("Price", typeof(decimal), false)` and `("Discontinued", typeof(bool), false)`. The read methods check it against the result before the first row; see [Checking the result](MAPPING.md#checking-the-result).
+`Columns` describes the columns `Map` reads, in the same order: one `MappedColumn(Name, Type, Nullable)` per property, with the column name from `[Column]` or the naming convention, the property type without `Nullable<>`, and whether the property accepts `NULL`. For `Product` above it holds `("Id", typeof(int), false)`, `("Name", typeof(string), false)`, `("Price", typeof(decimal), false)` and `("Discontinued", typeof(bool), false)`. The read methods check it against the result before the first row; see [Checking the result](MAPPING.md#checking-the-result).
 
 The generated `ProductMapper` is `public`, or `internal` when the type is. When types in one namespace have the same name, because they are nested in different types, their mappers are named after the containing types too: `Orders.Line` gets `Orders_LineMapper`.
 
@@ -64,7 +64,7 @@ The interface is only implemented when the target runtime supports static abstra
 
 ## Column names
 
-By default a property `UnitPrice` reads the column `UnitPrice`, or the name in `[Column("name")]`. The convention also applies to that name: with `lowercase`, `[Column("LegacyName")]` reads `legacy_name`. Set `ColumnNamingConvention` when the database names columns differently, as Oracle, DB2 and PostgreSQL usually do:
+By default a property `UnitPrice` reads the column `UnitPrice`, or the name in `[Column("name")]`. The name in `[Column]` is used as written, whatever the convention. Set `ColumnNamingConvention` when the database names columns differently, as Oracle, DB2 and PostgreSQL usually do:
 
 | Value | Column for `UnitPrice` | Matches the convention of |
 |---|---|---|
@@ -95,7 +95,7 @@ A property of any other type is reported as error `ADONET001`, and no mapper is 
 | `ADONET002` | Warning | The type, or a type that contains it, is not `partial`; the mapper is generated, the interface is not. |
 | `ADONET006` | Error | A mapper cannot create the type; no mapper is generated. |
 
-The analyzer in the same package also checks constant SQL against the parameters and the target type of the call (`ADONET003` to `ADONET005`). [Analyzer warnings](ANALYZERS.md) describes every diagnostic, with an example and the fix.
+The analyzer in the same package also checks constant SQL against the parameters and the target type of the call (`ADONET003` to `ADONET005`, and `ADONET007`). [Analyzer warnings](ANALYZERS.md) describes every diagnostic, with an example and the fix.
 
 ## Trimming and Native AOT
 

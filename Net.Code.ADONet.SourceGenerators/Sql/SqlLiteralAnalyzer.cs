@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.Text;
 namespace Net.Code.ADONet.SourceGenerators.Sql;
 
 /// <summary>
-/// ADONET003-005: checks constant SQL passed to <c>IDb.Sql</c> against the parameters and the result type of the same
+/// ADONET003-005 and ADONET007: checks constant SQL passed to <c>IDb.Sql</c> against the parameters and the result type of the same
 /// fluent call chain. Reports only when the whole chain is known; silent otherwise.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
@@ -44,8 +44,16 @@ public sealed class SqlLiteralAnalyzer : DiagnosticAnalyzer
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
 
+    internal static readonly DiagnosticDescriptor TooFewResultSets = new(
+        id: "ADONET007",
+        title: "SQL returns fewer result sets than are read",
+        messageFormat: "'{0}' reads {1} result sets, but the SQL has only {2} SELECT statement(s)",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-        [ParameterNotSupplied, ParameterNotUsed, ColumnNotSelected];
+        [ParameterNotSupplied, ParameterNotUsed, ColumnNotSelected, TooFewResultSets];
 
     static readonly ImmutableHashSet<string> ExecutionMethods = ImmutableHashSet.Create(
         "AsEnumerable", "Single", "AsMultiResultSet", "AsScalar", "AsNonQuery", "AsReader",
@@ -140,10 +148,18 @@ public sealed class SqlLiteralAnalyzer : DiagnosticAnalyzer
         {
             CheckColumns(sql.GetSelectList(), 0);
         }
-        else if (MultipleReads.Contains(execute.TargetMethod.Name) && sql.GetSelectLists() is { } lists)
+        else if (MultipleReads.Contains(execute.TargetMethod.Name))
         {
-            for (var i = 0; i < lists.Count; i++)
-                CheckColumns(lists[i], i);
+            // ADONET007
+            var read = execute.TargetMethod.TypeArguments.Length;
+            if (SelectList.MaxResultSets(sql) is { } returned && returned < read)
+                context.ReportDiagnostic(Create(TooFewResultSets, sqlLocation, execute.TargetMethod.Name, read, returned));
+
+            if (sql.GetSelectLists() is { } lists)
+            {
+                for (var i = 0; i < lists.Count; i++)
+                    CheckColumns(lists[i], i);
+            }
         }
 
         void CheckColumns(SelectList select, int resultSet)

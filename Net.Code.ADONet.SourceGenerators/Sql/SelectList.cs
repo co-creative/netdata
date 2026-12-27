@@ -91,6 +91,38 @@ internal readonly struct SelectList
         return result;
     }
 
+    /// <summary>
+    /// The most result sets the SQL can return, or null when that is not certain: every statement is a <c>SELECT</c>, or
+    /// starts with <c>WITH</c>, separated by <c>;</c>. A <c>SELECT … INTO</c> counts, although it returns none.
+    /// </summary>
+    internal static int? MaxResultSets(SqlText sql)
+    {
+        if (!sql.IsWellFormed) return null;
+        var count = 0;
+        foreach (var statement in Statements(sql.Tokens))
+        {
+            var with = statement[0].IsKeyword("WITH");
+            if (!with && !statement[0].IsKeyword("SELECT")) return null;
+            // after a common table expression, the first top-level SELECT belongs to the same statement
+            if (with ? TopLevelSelects(statement) != 1 : HasSecondSelect(statement)) return null;
+            count++;
+        }
+        return count == 0 ? null : count;
+    }
+
+    static int TopLevelSelects(ImmutableArray<SqlToken> tokens)
+    {
+        var depth = 0;
+        var count = 0;
+        foreach (var t in tokens)
+        {
+            if (t.IsOperator("(") || t.IsOperator("[")) depth++;
+            else if (t.IsOperator(")") || t.IsOperator("]")) depth--;
+            else if (depth == 0 && t.IsKeyword("SELECT")) count++;
+        }
+        return count;
+    }
+
     static IEnumerable<ImmutableArray<SqlToken>> Statements(ImmutableArray<SqlToken> tokens)
     {
         var statement = ImmutableArray.CreateBuilder<SqlToken>();

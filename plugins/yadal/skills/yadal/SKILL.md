@@ -1,6 +1,6 @@
 ---
 name: yadal
-description: "Use when writing, reviewing or fixing C# code that uses the Net.Code.ADONet library (yadal): code that references Net.Code.ADONet, IDb, Db, db.Sql(, db.StoredProcedure(, [MapFromDataRecord], AsEnumerable, the CRUD helpers or StartRecording, or a build with an ADONET001 to ADONET006 diagnostic or a MappingException. Gives the 8.0 call for each task, the rules to follow, and the fix for each error."
+description: "Use when writing, reviewing or fixing C# code that uses the Net.Code.ADONet library (yadal): code that references Net.Code.ADONet, IDb, Db, db.Sql(, db.StoredProcedure(, [MapFromDataRecord], AsEnumerable, the CRUD helpers or StartRecording, or a build with an ADONET001 to ADONET007 diagnostic or a MappingException. Gives the 8.0 call for each task, the rules to follow, and the fix for each error."
 ---
 
 <!-- Generated from docs/FOR_AGENTS.md by: dotnet run --project Net.Code.ADONet.Site -- docs --skill plugins/yadal/skills/yadal/SKILL.md --guide Net.Code.ADONet/AgentGuide.md. Do not edit. -->
@@ -108,12 +108,12 @@ public record Product(int Id, string Name, decimal Price);
 1. **Create one `Db` per unit of work** (a request, a job, a method) and dispose it: `await using var db = ...`. A `Db` holds one connection and is not thread-safe. Do not keep it in a static field or a singleton. The connection pool makes a new `Db` cheap.
 2. **Do not open the connection.** The first command, or `BeginTransactionAsync`, opens it.
 3. **Put values in parameters**, never in the SQL text: no string concatenation, no interpolation. Write the parameter with the prefix of the database, `@name` (`:name` for Oracle).
-4. **Write the SQL as a constant** in the `db.Sql(...)` call, with the whole chain in one expression. The analyzer then checks the parameters and the `SELECT` list at compile time (ADONET003 to ADONET005).
+4. **Write the SQL as a constant** in the `db.Sql(...)` call, with the whole chain in one expression. The analyzer then checks the parameters and the `SELECT` list at compile time (ADONET003 to ADONET005 and ADONET007).
 5. **Read rows into a `public partial` record marked `[MapFromDataRecord]`**, with one property per column, named as the column. Rename in SQL with `AS` when the names differ. Make a property nullable (`int?`, `string?`) when its column can be `NULL`.
 6. **Pass the `CancellationToken`** to every async call. It is always the last parameter.
 7. **Use the library's API, not another's.** There is no `Query<T>`, `QueryAsync<T>` or `Execute(sql, parameters)` as in Dapper (`db.Execute(sql)` without parameters does exist), no `dynamic` rows, no `Select` on a command and no `Logger.Log`; the last three no longer exist in 8.0. See [Migrating to 8.0](https://co-creative.github.io/netdata/MIGRATING_TO_8.md).
 8. **For trimming and Native AOT**, add parameters with `WithParameter` and read into generated types. `WithParameters(object)`, the CRUD helpers and the SQL Server extras use reflection. See [Trimming and Native AOT](https://co-creative.github.io/netdata/SOURCE_GENERATOR.md#trimming-and-native-aot).
-9. **Fix a diagnostic instead of suppressing it.** Suppress ADONET003 to ADONET005 only where the analyzer is wrong, with a comment that says why.
+9. **Fix a diagnostic instead of suppressing it.** Suppress ADONET003 to ADONET005 and ADONET007 only where the analyzer is wrong, with a comment that says why.
 
 ## Errors and their fixes
 
@@ -128,6 +128,7 @@ At compile time:
 | [ADONET004](https://co-creative.github.io/netdata/ANALYZERS.md#adonet004-supplied-parameter-is-not-used) | The call supplies a parameter that the SQL does not use. | Remove it, or use it in the SQL. |
 | [ADONET005](https://co-creative.github.io/netdata/ANALYZERS.md#adonet005-mapped-column-is-not-selected) | The `SELECT` list does not return a column that the type maps. | Select the column, or remove the property. |
 | [ADONET006](https://co-creative.github.io/netdata/ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper) | A mapper cannot create the type; the message says why. Often a class without a parameterless constructor. | Make it a positional record, or use a mapping function. |
+| [ADONET007](https://co-creative.github.io/netdata/ANALYZERS.md#adonet007-too-few-result-sets) | `AsMultiResultSet` reads more result sets than the SQL has `SELECT` statements. | Add the missing `SELECT`, or read fewer. |
 
 At run time:
 

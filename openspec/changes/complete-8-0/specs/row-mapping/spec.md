@@ -42,3 +42,10 @@ value to `T`, give `null` for `NULL`, and throw for `NULL` when `T` cannot be nu
 #### Scenario: Nullable column
 - **WHEN** `r.Get<int?>("Age")` reads a `NULL`
 - **THEN** the result is `null`
+
+### Requirement: Explicit column names in a generated mapper
+A generated mapper SHALL look up a name in `[Column]` as written, whatever `ColumnNamingConvention` is.
+
+#### Scenario: With a convention
+- **WHEN** a type with `ColumnNamingConvention = NamingConvention.lowercase` has a property marked `[Column("LegacyName")]`
+- **THEN** the mapper looks up `LegacyName`

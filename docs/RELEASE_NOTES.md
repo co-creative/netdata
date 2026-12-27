@@ -8,6 +8,14 @@ The playground can also open a selected SQLite file as a temporary local copy at
 
 ## Unreleased
 
+### Breaking
+
+- **A name in `[Column("name")]` or `[Table("name")]` is used as written**, in generated mappers, the CRUD helpers and `BulkCopy`. The naming convention was applied to it, so for PostgreSQL `[Column("LegacyName")]` was `legacy_name`. This only matters with a naming convention (PostgreSQL, Oracle, DB2 or your own).
+
+### Added
+
+- Warning [`ADONET007`](ANALYZERS.md#adonet007-too-few-result-sets): `AsMultiResultSet` reads more result sets than the SQL has `SELECT` statements.
+
 ### Fixed
 
 - `[NotMapped]` on a `required` property no longer makes the generated mapper fail to compile (CS9035); the property gets the default value of its type.

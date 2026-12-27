@@ -47,6 +47,7 @@ var people = db.Sql("SELECT Id, Name FROM Person").AsEnumerable(r => new Person(
 
 Check these differences when you switch a type to a generated mapper:
 
+- A name in `[Column("name")]` or `[Table("name")]` is used as written, in generated mappers and in the CRUD helpers. 7.x applied the naming convention to it: for PostgreSQL, `[Column("LegacyName")]` was `legacy_name`. Write the name as the database has it.
 - The column naming convention comes from `[MapFromDataRecord(ColumnNamingConvention = ...)]`, not from the `Db`. For Oracle and DB2 set `NamingConvention.UPPERCASE`, for PostgreSQL `NamingConvention.lowercase`; see [Column names](SOURCE_GENERATOR.md#column-names).
 - A class gets every property from a column, so every property needs a column in the query. The reflection mapping skipped properties without a column. Mark a property that is never a column, such as one your code computes later, `[NotMapped]` (from `System.ComponentModel.DataAnnotations.Schema`).
 - Inherited properties are mapped, so they need a column too. Computed and get-only properties are not mapped, as before.

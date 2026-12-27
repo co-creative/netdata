@@ -10,6 +10,7 @@ The package includes a source generator and an analyzer. They report these diagn
 | [`ADONET004`](#adonet004-supplied-parameter-is-not-used) | Warning | The call supplies a parameter that the SQL does not use. |
 | [`ADONET005`](#adonet005-mapped-column-is-not-selected) | Warning | The `SELECT` list does not return a column that the target type maps. |
 | [`ADONET006`](#adonet006-type-cannot-be-created-by-a-mapper) | Error | A mapper cannot create the `[MapFromDataRecord]` type, for example a class without a parameterless constructor. |
+| [`ADONET007`](#adonet007-too-few-result-sets) | Warning | `AsMultiResultSet` reads more result sets than the SQL has `SELECT` statements. |
 
 ## ADONET001: unsupported property type
 
@@ -108,6 +109,15 @@ db.Sql("SELECT Id, Name FROM Product") // ADONET005: 'Product' maps column 'Pric
 At run time this query fails, because the generated mapper looks up every column it maps. Fix: add the column to the `SELECT` list, or remove the property from the type.
 
 ADONET005 runs when the chain reads into a `[MapFromDataRecord]` type with `AsEnumerable<T>()`, `Single<T>()`, their async forms, or `AsEnumerable(ProductMapper.ToProduct)`. The SQL must be one `SELECT` statement with a list it can read. With `AsMultiResultSet` it compares each `SELECT` with the type for its result set, when the SQL consists of `SELECT` statements separated by `;`. It reads a list as follows: it uses the same column names as the generated mapper (`[Column]` and `ColumnNamingConvention` included), takes the name of an item from `AS alias`, a trailing alias or the last part of `t.Column`, and compares names ignoring case. It reports nothing for `SELECT *`, `t.*`, an expression without an alias, or a statement that starts with `WITH`.
+
+### ADONET007: too few result sets
+
+```csharp fragment
+db.Sql("SELECT Id, Name, Price FROM Product") // ADONET007: reads 2 result sets, but the SQL has only 1 SELECT statement
+    .AsMultiResultSet<Product, Product>();
+```
+
+At run time this throws `InvalidOperationException`. Fix: add the missing `SELECT`, or read fewer result sets. ADONET007 runs when the SQL consists of `SELECT` statements (which may start with `WITH`) separated by `;`.
 
 ## Suppressing a warning
 

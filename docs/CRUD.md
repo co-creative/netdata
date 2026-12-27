@@ -41,7 +41,7 @@ record Product([property: Key] string Code, string Name, double Price);
 
 The helpers follow the rules in [Mapping rows to types](MAPPING.md#table-names-and-keys):
 
-- The table is the type name, or `[Table("name")]`. The column is the property name, or `[Column("name")]`. The database's [naming convention](PROVIDERS.md#naming-conventions) applies to both: `OrderLine` becomes `ORDER_LINE` for Oracle.
+- The table is the type name, or `[Table("name")]`. The column is the property name, or `[Column("name")]`. The database's [naming convention](PROVIDERS.md#naming-conventions) turns the type and property names into column and table names: `OrderLine` becomes `ORDER_LINE` for Oracle. A name in `[Table]` or `[Column]` is used as written.
 - The key is the property with `[Key]`, else `Id`, else `{TypeName}Id`. With several `[Key]` properties, the key is composite.
 - A key with `[DatabaseGenerated(DatabaseGeneratedOption.Identity)]` is not inserted, so the database can fill it in. The helpers do not read the generated value back.
 

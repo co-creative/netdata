@@ -55,9 +55,9 @@ public class MapFromDataRecordColumnsTests
 
     [Test]
     [Arguments(NamingConvention.PascalCase, "OrderId", "OrderDate", "TheAmount")]
-    [Arguments(NamingConvention.lowercase, "order_id", "order_date", "the_amount")]
-    [Arguments(NamingConvention.UPPERCASE, "ORDER_ID", "ORDER_DATE", "THE_AMOUNT")]
-    public async Task Class_FollowsTheNamingConvention_AlsoForColumnAttributes(NamingConvention convention, string id, string date, string amount)
+    [Arguments(NamingConvention.lowercase, "order_id", "order_date", "TheAmount")]
+    [Arguments(NamingConvention.UPPERCASE, "ORDER_ID", "ORDER_DATE", "TheAmount")]
+    public async Task Class_FollowsTheNamingConvention_ExceptForColumnAttributes(NamingConvention convention, string id, string date, string amount)
     {
         var (_, _, columns) = Compile($$"""
             [MapFromDataRecord(ColumnNamingConvention = NamingConvention.{{convention}})]

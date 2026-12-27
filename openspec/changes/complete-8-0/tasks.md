@@ -7,6 +7,7 @@
 - [x] 1.5 Findings of the preview.3 test: enum and bool reads, bool in SQLite text, commit message, `ADONET006` cases, docs
 - [x] 1.6 Findings of the preview.4 test: public `Get<T>`, `[NotMapped]`, gaps in the migration guide
 - [x] 1.7 Findings of the preview.5 test: `[NotMapped]` on required, record body and overridden properties; types without a key
+- [x] 1.8 `[Column]` and `[Table]` names as written; `ADONET007` for too few result sets
 
 ## 2. Docs and delivery
 

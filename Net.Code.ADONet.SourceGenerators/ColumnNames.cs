@@ -9,12 +9,11 @@ namespace Net.Code.ADONet.SourceGenerators
     internal static class ColumnNames
     {
         /// <summary>
-        /// The column name for <paramref name="property"/>: the name in its <c>[Column]</c> attribute, or else the
-        /// property name, transformed by <paramref name="convention"/> (the convention applies to <c>[Column]</c>
-        /// names too).
+        /// The column name for <paramref name="property"/>: the name in its <c>[Column]</c> attribute as written, or
+        /// else the property name, transformed by <paramref name="convention"/>.
         /// </summary>
         internal static string GetColumnName(IPropertySymbol property, NamingConvention convention)
-            => GetDeclaredName(property).Transform(convention);
+            => GetExplicitName(property) ?? property.Name.Transform(convention);
 
         /// <summary>
         /// The <c>ColumnNamingConvention</c> of the type's <c>[MapFromDataRecord]</c> attribute; PascalCase (no
@@ -29,9 +28,9 @@ namespace Net.Code.ADONet.SourceGenerators
                 select (NamingConvention?)((int?)columnNamingConvention)
                 ).SingleOrDefault() ?? NamingConvention.PascalCase;
 
-        private static string GetDeclaredName(IPropertySymbol property) => property.GetAttributes()
+        private static string? GetExplicitName(IPropertySymbol property) => property.GetAttributes()
             .Where(a => a.AttributeClass?.Name == "ColumnAttribute")
             .Select(a => a.ConstructorArguments is [{ Value: string n }] ? n : null)
-            .FirstOrDefault(n => n is not null) ?? property.Name;
+            .FirstOrDefault(n => n is not null);
     }
 }

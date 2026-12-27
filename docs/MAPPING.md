@@ -37,7 +37,7 @@ public partial class Customer
 
 ### Column names
 
-A property reads the column with its own name, or the name in `[Column("name")]` (from `System.ComponentModel.DataAnnotations.Schema`). `ColumnNamingConvention` on the attribute turns `UnitPrice` into `unit_price` or `UNIT_PRICE`, and does the same with the name in `[Column]`; see [Generated mappers](SOURCE_GENERATOR.md#column-names). The convention is fixed when the code is compiled, not taken from the `Db`. Providers look up a column name ignoring case when there is no exact match. You can always rename in the SQL instead: `SELECT order_date AS OrderDate`.
+A property reads the column with its own name, or the name in `[Column("name")]` (from `System.ComponentModel.DataAnnotations.Schema`). `ColumnNamingConvention` on the attribute turns `UnitPrice` into `unit_price` or `UNIT_PRICE`; a name in `[Column]` is used as written. See [Generated mappers](SOURCE_GENERATOR.md#column-names). The convention is fixed when the code is compiled, not taken from the `Db`. Providers look up a column name ignoring case when there is no exact match. You can always rename in the SQL instead: `SELECT order_date AS OrderDate`.
 
 ### Values
 
@@ -164,7 +164,7 @@ Column names:
 
 - A column matches a property when the names are equal, or else when they are equal ignoring case. An exact match wins when two properties differ only in case.
 - `[Column("name")]` gives a property another column name.
-- The database's [mapping convention](PROVIDERS.md#naming-conventions) turns property names into column names: `OrderDate` is matched to `ORDER_DATE` for Oracle and DB2, and to `order_date` for PostgreSQL. The convention applies to the name in `[Column]` too.
+- The database's [mapping convention](PROVIDERS.md#naming-conventions) turns property names into column names: `OrderDate` is matched to `ORDER_DATE` for Oracle and DB2, and to `order_date` for PostgreSQL. A name in `[Column]` is used as written.
 - When no column matches that way, the convention's `FromDb` turns the column names back into .NET names, and those are compared with the property names, ignoring case: `ORDER_I_D` still finds `OrderID`.
 
 Values are converted to the property type when they differ: `NULL` becomes `null` for reference types and nullable value types; numbers convert between numeric types (Oracle's `decimal` fits an `int`); text converts to `Guid`, `DateOnly`, `TimeOnly`, `TimeSpan` and `DateTimeOffset`, which SQLite stores as text; enums are read from a number or a name; `DateTime` converts to `DateOnly` and `DateTimeOffset`, `TimeSpan` to `TimeOnly`, and back; anything else goes through `Convert.ChangeType`, with the invariant culture. A `NULL` for a non-nullable value type throws the same `NullReferenceException` as a generated mapper.
@@ -177,6 +177,6 @@ Only public instance properties take part: a public getter is needed to write a 
 
 ### Table names and keys
 
-- The table is named after the type, or after `[Table("name")]`, with the mapping convention applied.
+- The table is named after the type, with the mapping convention applied, or has the name in `[Table("name")]` as written.
 - The key is the property marked `[Key]` (several for a composite key), or else the property named `Id`, or else `{TypeName}Id`.
 - A key marked `[DatabaseGenerated(DatabaseGeneratedOption.Identity)]` (or `Computed`) is left out of inserts.

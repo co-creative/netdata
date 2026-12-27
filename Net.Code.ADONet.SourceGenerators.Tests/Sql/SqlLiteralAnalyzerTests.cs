@@ -160,7 +160,7 @@ public class SqlLiteralAnalyzerTests
     [Arguments("AsEnumerableAsync<P>()")]
     [Arguments("SingleAsync<P>()")]
     public void EveryExecutionMethod_EndsAChain(string execute)
-        => AssertReports(Body($$"""_ = db.Sql("SELECT Id, Name FROM T WHERE Id = @id").{{execute}};""", PartialP), "ADONET003:id");
+        => AssertReports(Body($$"""_ = db.Sql("EXEC GetT @id").{{execute}};""", PartialP), "ADONET003:id");
 
     [Test]
     public void GeneratedCode_Skipped()
@@ -383,6 +383,32 @@ public class SqlLiteralAnalyzerTests
     }
 
     [Test]
+    [Arguments("SELECT Id FROM T", true)]
+    [Arguments("SELECT COUNT(*) FROM T;", true)]
+    [Arguments("SELECT Id FROM T UNION ALL SELECT Id FROM U", true)]
+    [Arguments("WITH c AS (SELECT 1 AS Id) SELECT Id FROM c", true)]
+    [Arguments("SELECT Id FROM T; SELECT Id FROM U", false)]
+    [Arguments("WITH c AS (SELECT 1 AS Id) SELECT Id FROM c; SELECT Id FROM U", false)]
+    // not certain how many result sets it returns
+    [Arguments("SELECT Id FROM T SELECT Id FROM U", false)]
+    [Arguments("WITH c AS (SELECT 1 AS Id) SELECT Id FROM c SELECT Id FROM U", false)]
+    [Arguments("EXEC GetAll", false)]
+    [Arguments("UPDATE T SET X = 1; SELECT Id FROM T", false)]
+    [Arguments("", false)]
+    public void Adonet007_TooFewResultSets(string sql, bool reported)
+    {
+        foreach (var method in new[] { "AsMultiResultSet", "AsMultiResultSetAsync" })
+            AssertReports(Body($$"""_ = db.Sql("{{sql}}").{{method}}(r => 1, r => 2);"""), reported ? [$"ADONET007:{method}"] : []);
+    }
+
+    [Test]
+    public void Adonet005_ColumnAttribute_IsUsedAsWritten()
+        => AssertReports(Body("""_ = db.Sql("SELECT LegacyName FROM ORDERS").AsEnumerable<Order>();""", """
+            [MapFromDataRecord(ColumnNamingConvention = NamingConvention.UPPERCASE)]
+            public partial class Order { [System.ComponentModel.DataAnnotations.Schema.Column("LegacyName")] public int OrderId { get; set; } }
+            """));
+
+    [Test]
     public void Adonet005_ColumnAttribute()
         => AssertReports(Body("""_ = db.Sql("SELECT order_id FROM ORDERS").AsEnumerable<Order>();""", """
             [MapFromDataRecord]
@@ -489,7 +515,7 @@ public class SqlLiteralAnalyzerTests
             // AD0001: the analyzer threw
             if (diagnostics.FirstOrDefault(d => d.Id == "AD0001") is { } thrown)
                 Assert.Fail(thrown.ToString());
-            return [.. diagnostics.Where(d => d.Id is "ADONET003" or "ADONET004" or "ADONET005").OrderBy(d => d.Location.SourceSpan.Start)];
+            return [.. diagnostics.Where(d => d.Id is "ADONET003" or "ADONET004" or "ADONET005" or "ADONET007").OrderBy(d => d.Location.SourceSpan.Start)];
         }
     }
 }
