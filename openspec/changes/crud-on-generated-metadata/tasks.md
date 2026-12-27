@@ -12,5 +12,5 @@
 ## 3. Verification
 
 - [x] 3.1 A program published with Native AOT uses every CRUD helper, without warnings from the library
-- [ ] 3.2 Integration tests on all five databases in CI
+- [x] 3.2 Integration tests on all five databases in CI
 - [ ] 3.3 Released in a preview and retested by the preview tester
