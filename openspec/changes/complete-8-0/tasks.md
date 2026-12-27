@@ -10,4 +10,4 @@
 ## 2. Docs and delivery
 
 - [x] 2.1 Docs, release notes, migration page; regenerate the skill and `AgentGuide.md`
-- [ ] 2.2 Tests, format and Integration green on every provider
+- [x] 2.2 Tests, format and Integration green on every provider
