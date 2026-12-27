@@ -109,7 +109,7 @@ public static class DataRecordGetterExtensions
         {
             var type = record.GetFieldType(i);
             if (type == target) return TypeCode.Empty;
-            if (!ConvertsNumbers(record)) return Type.GetTypeCode(type);
+            if (!ConvertsValues(record)) return Type.GetTypeCode(type);
             // Oracle's GetDouble refuses a BINARY_FLOAT. The field type is not enough to recognize one: it is also float
             // for a NUMBER(5,2), which GetFloat would round.
             return target == typeof(double) && type == typeof(float) && record.GetDataTypeName(i) == "BinaryFloat"
@@ -119,12 +119,26 @@ public static class DataRecordGetterExtensions
 
         private byte GetBit(int i) => record.GetBoolean(i) ? (byte)1 : (byte)0;
 
+        /// <summary>Gets the value of the specified column as a DateTime. Also reads a date that is stored as text.</summary>
+        public DateTime ReadDateTime(int i) => record.GetFieldType(i) == typeof(string) && !IsSqlite(record)
+            ? record.ParseText<DateTime>(i)
+            : record.GetDateTime(i);
+
+        /// <summary>Gets the value of the specified column as a Guid. Also reads one that is stored as text or as 16 bytes.</summary>
+        public Guid ReadGuid(int i)
+        {
+            var type = record.GetFieldType(i);
+            return type == typeof(string) && !IsSqlite(record) ? record.ParseText<Guid>(i)
+                : type == typeof(byte[]) && !ConvertsValues(record) ? ConvertTo<Guid>.From(record.GetByteArray(i))
+                : record.GetGuid(i);
+        }
+
         /// <summary>
         /// Gets the value of the specified column as a DateOnly. Reads DateOnly columns directly
         /// and converts DateTime columns.
         /// </summary>
         public DateOnly GetDateOnly(int i) => record.GetFieldType(i) == typeof(DateOnly) ? record.Read<DateOnly>(i)
-            : record.IsText(i) ? ConvertTo<DateOnly>.From(record.GetString(i))
+            : record.IsText(i) ? record.ParseText<DateOnly>(i)
             : DateOnly.FromDateTime(record.GetDateTime(i));
 
         /// <summary>
@@ -132,7 +146,7 @@ public static class DataRecordGetterExtensions
         /// and converts TimeSpan columns.
         /// </summary>
         public TimeOnly GetTimeOnly(int i) => record.GetFieldType(i) == typeof(TimeOnly) ? record.Read<TimeOnly>(i)
-            : record.IsText(i) ? ConvertTo<TimeOnly>.From(record.GetString(i))
+            : record.IsText(i) ? record.ParseText<TimeOnly>(i)
             : TimeOnly.FromTimeSpan(record.Read<TimeSpan>(i));
 
         /// <summary>
@@ -141,16 +155,16 @@ public static class DataRecordGetterExtensions
         /// </summary>
         public TimeSpan GetTimeSpan(int i) =>
             record.GetFieldType(i) == typeof(TimeOnly) ? record.Read<TimeOnly>(i).ToTimeSpan() :
-            record.IsText(i) ? ConvertTo<TimeSpan>.From(record.GetString(i)) :
+            record.IsText(i) ? record.ParseText<TimeSpan>(i) :
             record.Read<TimeSpan>(i);
 
         /// <summary>
         /// Gets the value of the specified column as a DateTimeOffset. Reads DateTimeOffset columns
-        /// directly and converts DateTime columns with the standard DateTime to DateTimeOffset
+        /// directly and converts DateTime and DateOnly columns with the standard DateTime to DateTimeOffset
         /// conversion: UTC values get offset zero, local and unspecified values the local offset.
         /// </summary>
-        public DateTimeOffset GetDateTimeOffset(int i) => record.GetFieldType(i) == typeof(DateTime) ? new DateTimeOffset(record.GetDateTime(i))
-            : record.IsText(i) ? ConvertTo<DateTimeOffset>.From(record.GetString(i))
+        public DateTimeOffset GetDateTimeOffset(int i) => record.GetFieldType(i) is var type && (type == typeof(DateTime) || type == typeof(DateOnly)) ? new DateTimeOffset(record.GetDateTime(i))
+            : record.IsText(i) ? record.ParseText<DateTimeOffset>(i)
             : record.Read<DateTimeOffset>(i);
 
         /// <summary>
@@ -169,6 +183,19 @@ public static class DataRecordGetterExtensions
 
         // A date or time that is stored as text, which only Microsoft.Data.Sqlite converts itself.
         private bool IsText(int i) => record.GetFieldType(i) == typeof(string) && record.GetType().Namespace != "Microsoft.Data.Sqlite";
+
+        private T ParseText<T>(int i) where T : struct
+        {
+            var text = record.GetString(i);
+            try
+            {
+                return ConvertTo<T>.From(text);
+            }
+            catch (FormatException e)
+            {
+                throw new FormatException($"The text in column '{record.GetName(i)}' cannot be read into a {MappingValidation.DisplayName(typeof(T))}.", e);
+            }
+        }
 
         // DbDataReader.GetFieldValue<T> is generic, so providers can return the value without boxing;
         // a plain IDataRecord only offers GetValue.
@@ -193,13 +220,16 @@ public static class DataRecordGetterExtensions
         }
     }
 
-    // Providers whose getters convert numbers, and whose field type does not bound the value: SQLite stores any number in
+    // Microsoft.Data.Sqlite and System.Data.SQLite: their getters read the formats they write.
+    private static bool IsSqlite(IDataRecord record) => record.GetType().Name.StartsWith("SQLite", StringComparison.OrdinalIgnoreCase);
+
+    // Providers whose getters convert values, and whose field type does not bound the value: SQLite stores any number in
     // any column, Oracle reports a type by the precision of a NUMBER, and MySQL reports TINYINT(1) as bool, whatever it
     // holds. Reading with the getter for the field type could truncate or round there.
-    private static bool ConvertsNumbers(IDataRecord record)
+    internal static bool ConvertsValues(IDataRecord record)
     {
         var name = record.GetType().Name;
-        return name.StartsWith("SQLite", StringComparison.OrdinalIgnoreCase)
+        return IsSqlite(record)
             || name.StartsWith("Oracle", StringComparison.Ordinal)
             || name.StartsWith("MySql", StringComparison.Ordinal);
     }

@@ -15,6 +15,8 @@ public class KeyAnalyzerTests
         [MapFromDataRecord] public partial record Row(int TenantId, [property: Key] int Id, string Name) : TenantBase(TenantId);
         [MapFromDataRecord] public partial record Item(int Id, string Name);
         [MapFromDataRecord] public partial record NoKey(string Name);
+        [MapFromDataRecord] public partial record Hash([property: Key] byte[] Value, string Name);
+        public record Manual(int Id) : IMapToTable<Manual> { public static Manual Map(System.Data.IDataRecord record) => new(1); public static System.Collections.Generic.IReadOnlyList<MappedColumn> Columns => []; public static TableMapping<Manual> Table => throw new System.NotImplementedException(); }
         public static class C
         {
             public static async System.Threading.Tasks.Task M(IDb db, int tenantId, int id, int? maybe, object any, ITuple tuple)
@@ -39,6 +41,9 @@ public class KeyAnalyzerTests
     [Arguments("db.SelectOne<Item>(maybe)")]
     [Arguments("db.SelectOne<Item>(any)")]
     [Arguments("db.SelectOne<NoKey>(1)")]
+    [Arguments("db.SelectOne<Manual>(\"x\")")]
+    [Arguments("db.SelectOne<Hash>(new byte[] { 1 })")]
+    [Arguments("db.SelectOne<Row>((TenantId: id, Id: tenantId))")]
     [Arguments("await db.SelectOneAsync<Item>(1)")]
     public async Task A_key_that_matches_or_is_not_known_is_accepted(string call) => await Assert.That(Report(call)).IsNull();
 
@@ -48,6 +53,8 @@ public class KeyAnalyzerTests
     [Arguments("db.SelectOne<Row>((1, 2, 3))", "(int, int, int)")]
     [Arguments("db.SelectOne<Row>((1, 2L))", "(int, long)")]
     [Arguments("db.SelectOne<Row>(1)", "int")]
+    [Arguments("db.SelectOne<Row>(new[] { 1, 2 })", "int[]")]
+    [Arguments("db.SelectOne<Row>(new Row(1, 2, \"x\"))", "Row")]
     [Arguments("db.SelectOne<Row>(new { TenantId = 1, Id = 2 })", "an anonymous object")]
     [Arguments("await db.SelectOneAsync<Row>((id, tenantId))", "(int id, int tenantId)")]
     public async Task A_composite_key_that_does_not_match_is_reported(string call, string passes)
@@ -55,6 +62,7 @@ public class KeyAnalyzerTests
 
     [Test]
     [Arguments("db.SelectOne<Item>(1L)", "long")]
+    [Arguments("db.SelectOne<Item>(new Item(1, \"x\"))", "Item")]
     [Arguments("db.SelectOne<Item>(\"1\")", "string")]
     [Arguments("db.SelectOne<Item>((1, 2))", "(int, int)")]
     [Arguments("db.SelectOne<Item>(new { Id = 1 })", "an anonymous object")]

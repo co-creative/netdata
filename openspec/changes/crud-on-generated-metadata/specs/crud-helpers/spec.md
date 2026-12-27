@@ -17,7 +17,7 @@ The key SHALL be the properties marked `[Key]`, or else `Id`, or else `{TypeName
 SHALL take the value of a single key, and a tuple for a composite key. Its values SHALL be in this order: the keys among a
 record's constructor parameters, in constructor order, then other keys, those of a base class first, as declared. Another
 number or type of values SHALL throw `InvalidOperationException` before anything is executed. The analyzer SHALL report a key
-that does not match as `ADONET008`, also when the names in a tuple are those of the keys in another order.
+that does not match as `ADONET008`, also when the names in a tuple are those of the keys in another order. It SHALL be silent for a hand-written `IMapToTable<T>`.
 
 #### Scenario: Inherited key
 - **WHEN** a record with constructor parameters `TenantId` and `Id` inherits the key property `TenantId`

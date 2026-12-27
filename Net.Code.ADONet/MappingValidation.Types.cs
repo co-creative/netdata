@@ -32,6 +32,20 @@ internal static partial class MappingValidation
     }
 
     /// <summary>
+    /// False for two date or time types without a conversion: a time has no date, and a value with an offset does not say
+    /// which DateTime it is, although Oracle's provider converts it.
+    /// </summary>
+    internal static bool IsReadableDate(Type fieldType, Type propertyType, bool convertsOffset = false)
+    {
+        propertyType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
+        if (CategoryOf(fieldType) != Category.DateAndTime || CategoryOf(propertyType) != Category.DateAndTime || fieldType == propertyType)
+            return true;
+        return (convertsOffset || fieldType != typeof(DateTimeOffset)) && IsTime(fieldType) == IsTime(propertyType);
+
+        static bool IsTime(Type type) => type == typeof(TimeSpan) || type == typeof(TimeOnly);
+    }
+
+    /// <summary>
     /// Whether both types are numeric and a value of <paramref name="fieldType"/> does not always fit
     /// <paramref name="propertyType"/> exactly. False for property types the generated mapper does not read.
     /// </summary>

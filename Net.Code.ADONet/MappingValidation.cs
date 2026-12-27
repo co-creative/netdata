@@ -48,7 +48,8 @@ internal static partial class MappingValidation
                 continue;
             }
             mapped[ordinal] = true;
-            if (checkTypes && FieldType(reader, ordinal) is { } fieldType && !(IsCompatible(fieldType, column.Type) && (allowNarrowing || !IsNarrowing(fieldType, column.Type))))
+            if (checkTypes && FieldType(reader, ordinal) is { } fieldType && !(IsCompatible(fieldType, column.Type) && (allowNarrowing || !IsNarrowing(fieldType, column.Type))
+                    && IsReadableDate(fieldType, column.Type, DataRecordGetterExtensions.ConvertsValues(reader))))
                 (mismatches ??= []).Add(new(names[ordinal], fieldType, Nullable.GetUnderlyingType(column.Type) ?? column.Type));
         }
 

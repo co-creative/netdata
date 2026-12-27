@@ -71,11 +71,12 @@ public partial record OrderLine([property: Key] int OrderId, [property: Key] int
 
 db.SelectOne<OrderLine>((lineNumber, orderId));                 // ADONET008: the names are in another order
 db.SelectOne<OrderLine>(new { OrderId = 10, LineNumber = 2 });  // ADONET008: an anonymous object
+db.SelectOne<OrderLine>(orderLine);                             // ADONET008: the item itself
 db.SelectOne<OrderLine>((10, 2L));                              // ADONET008: a long for an int
 db.SelectOne<OrderLine>((orderId, lineNumber));                 // correct
 ```
 
-At run time a wrong type or number of values throws `InvalidOperationException`, but values in the wrong order select another row. Fix: pass a [tuple in the order of the key](CRUD.md#the-key-for-selectone). The names in the tuple count only when they are the names of all key properties, ignoring case.
+At run time a wrong type or number of values throws `InvalidOperationException`, but values in the wrong order select another row. Fix: pass a [tuple in the order of the key](CRUD.md#the-key-for-selectone). The names in the tuple count only when they are the names of all key properties, ignoring case. C# infers them, so a swap on purpose, such as looking up the edge in the other direction with `(edge.ToId, edge.FromId)`, is reported too: name the values, `(FromId: edge.ToId, ToId: edge.FromId)`. The rule is silent for a type without `[MapFromDataRecord]`.
 
 ## SQL checks
 

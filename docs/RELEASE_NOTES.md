@@ -6,6 +6,18 @@ The playground includes an opt-in browser storage experiment that saves SQLite s
 
 The playground can also open a selected SQLite file as a temporary local copy at `/finance.db` for snippets. The copy is discarded on reload and does not change the original.
 
+## Unreleased
+
+### Changed
+
+- A column with a date or time that has no conversion to the type of the property, such as a `time` for a `DateTime`, fails with a `MappingException` before the first row. It threw `InvalidCastException` at the first row. SQLite is as before: its column types are not checked.
+- `ADONET008` also reports an array and the item itself as the key, and is silent for a hand-written `IMapToTable<T>`.
+
+### Fixed
+
+- A generated mapper reads text into a `DateTime` and a `Guid`, and 16 bytes into a `Guid`, also on SQL Server. It threw `InvalidCastException`.
+- Text that is not a date, time or `Guid` gives an error that names the column.
+
 ## 8.0.0-preview.9
 
 Released 2026-12-27.

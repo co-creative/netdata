@@ -87,6 +87,21 @@ public class ColumnCompatibilityTests
     }
 
     [Test]
+    [Arguments(typeof(DateTime), typeof(DateOnly), true)]
+    [Arguments(typeof(DateTime), typeof(DateTimeOffset), true)]
+    [Arguments(typeof(DateOnly), typeof(DateTime), true)]
+    [Arguments(typeof(TimeSpan), typeof(TimeOnly?), true)]
+    [Arguments(typeof(string), typeof(DateTime), true)]
+    [Arguments(typeof(DateTimeOffset), typeof(DateTimeOffset), true)]
+    [Arguments(typeof(DateTimeOffset), typeof(DateTime), false)]
+    [Arguments(typeof(DateTimeOffset), typeof(DateOnly), false)]
+    [Arguments(typeof(DateTime), typeof(TimeOnly), false)]
+    [Arguments(typeof(TimeSpan), typeof(DateTime?), false)]
+    [Arguments(typeof(DateOnly), typeof(TimeSpan), false)]
+    public async Task Date_and_time_types_need_a_conversion(Type field, Type property, bool readable)
+        => await Assert.That(MappingValidation.IsReadableDate(field, property)).IsEqualTo(readable);
+
+    [Test]
     public async Task NullableProperty_IsComparedByItsUnderlyingType()
     {
         await Assert.That(MappingValidation.IsCompatible(typeof(long), typeof(int?))).IsTrue();

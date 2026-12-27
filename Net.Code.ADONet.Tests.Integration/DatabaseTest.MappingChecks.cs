@@ -14,6 +14,20 @@ namespace Net.Code.ADONet.Tests.Integration.Data
     /// <summary>
     /// One nullable property per supported type, with one-word names, so that every naming convention finds them.
     /// </summary>
+    public interface IReadValue { string Text { get; } }
+    [MapFromDataRecord]
+    public partial record ReadDateTime(DateTime Value) : IReadValue { public string Text => Value.ToString("yyyy-MM-dd HH:mm:ss", null); }
+    [MapFromDataRecord]
+    public partial record ReadDate(DateOnly Value) : IReadValue { public string Text => Value.ToString("yyyy-MM-dd", null); }
+    [MapFromDataRecord]
+    public partial record ReadOffset(DateTimeOffset Value) : IReadValue { public string Text => Value.ToString("u", null); }
+    [MapFromDataRecord]
+    public partial record ReadTime(TimeOnly Value) : IReadValue { public string Text => Value.ToString("HH:mm:ss", null); }
+    [MapFromDataRecord]
+    public partial record ReadSpan(TimeSpan Value) : IReadValue { public string Text => Value.ToString("c"); }
+    [MapFromDataRecord]
+    public partial record ReadGuidValue(Guid Value) : IReadValue { public string Text => Value.ToString("D"); }
+
     [MapFromDataRecord, System.ComponentModel.DataAnnotations.Schema.Table("MappingCheck")]
     public partial record MappingCheck(
         int Id, long? Quantity, short? Small, decimal? Price, double? Ratio, bool? Flag, string? Name,
@@ -188,6 +202,55 @@ namespace IntegrationTests
                 if (_testHelper.Target is OracleDb)
                     await Assert.That(db.Sql("SELECT Id, Small, CAST(12.34 AS NUMBER(5,2)) AS Single FROM MappingCheck").Single<MappingCheckWider>().Single).IsEqualTo(12.34);
             });
+        }
+
+        /// <summary>Each pair either fails with a MappingException before the first row, or is read.</summary>
+        [Test]
+        public async Task A_date_time_or_guid_is_read_or_refused_before_the_first_row()
+        {
+            var (date, moment, offset, time, text, binary) = _testHelper.Target switch
+            {
+                SqlServerDb => ("CAST('2026-12-27' AS date)", "CAST('2026-12-27T13:14:15' AS datetime2)", "CAST('2026-12-27T13:14:15+00:00' AS datetimeoffset)", "CAST('13:14:15' AS time)", "varchar(40)", "varbinary(16)"),
+                PostgreSqlDb => ("DATE '2026-12-27'", "TIMESTAMP '2026-12-27 13:14:15'", "TIMESTAMPTZ '2026-12-27 13:14:15+00'", "TIME '13:14:15'", "text", ""),
+                MySqlDb => ("CAST('2026-12-27' AS date)", "CAST('2026-12-27 13:14:15' AS datetime)", "", "CAST('13:14:15' AS time)", "char(40)", ""),
+                OracleDb => ("DATE '2026-12-27'", "TIMESTAMP '2026-12-27 13:14:15'", "TIMESTAMP '2026-12-27 13:14:15 +00:00'", "INTERVAL '0 13:14:15' DAY TO SECOND", "varchar2(40)", ""),
+                _ => ("", "", "", "", "", "")
+            };
+            if (date.Length == 0) return;
+            var db = _testHelper.Db;
+            db.Connect();
+            var problems = new List<string>();
+            foreach (var column in new[] { date, moment, offset, time }.Where(c => c.Length > 0))
+            {
+                Read<ReadDateTime>(column);
+                Read<ReadDate>(column);
+                Read<ReadOffset>(column);
+                Read<ReadTime>(column);
+                Read<ReadSpan>(column);
+            }
+            Read<ReadDateTime>($"CAST('2026-12-27 13:14:15' AS {text})", "2026-12-27 13:14:15");
+            Read<ReadDate>($"CAST('2026-12-27' AS {text})", "2026-12-27");
+            Read<ReadTime>($"CAST('13:14:15' AS {text})", "13:14:15");
+            Read<ReadGuidValue>($"CAST('11112222-3333-4444-5555-666677778888' AS {text})", "11112222-3333-4444-5555-666677778888");
+            if (binary.Length > 0) Read<ReadGuidValue>($"CAST(CAST('11112222-3333-4444-5555-666677778888' AS uniqueidentifier) AS {binary})", "11112222-3333-4444-5555-666677778888");
+            await Assert.That(problems).IsEmpty();
+
+            void Read<T>(string column, string? expected = null) where T : IMapFromDataRecord<T>, IReadValue
+            {
+                try
+                {
+                    var value = db.Sql($"SELECT {column} AS {(_testHelper.Target is PostgreSqlDb ? "value" : "Value")}{(_testHelper.Target is OracleDb ? " FROM DUAL" : "")}").Single<T>().Text;
+                    if (expected is not null && value != expected) Add($"is read as {value}");
+                }
+                catch (MappingException) when (expected is null) { }
+                catch (Exception e) { Add($"{e.GetType().Name}: {e.Message}"); }
+
+                void Add(string problem)
+                {
+                    problems.Add($"{column} into {typeof(T).Name}: {problem}");
+                    Console.WriteLine($"{_testHelper.Target.Name}: {problems[^1]}");
+                }
+            }
         }
 
         [Test]

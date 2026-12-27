@@ -221,7 +221,7 @@ namespace Net.Code.ADONet.SourceGenerators
                 SpecialType.System_Boolean => "ReadBoolean",
                 SpecialType.System_Byte => "ReadByte",
                 SpecialType.System_Char => "ReadChar",
-                SpecialType.System_DateTime => nameof(IDataRecord.GetDateTime),
+                SpecialType.System_DateTime => "ReadDateTime",
                 SpecialType.System_Decimal => "ReadDecimal",
                 SpecialType.System_Double => "ReadDouble",
                 SpecialType.System_Single => "ReadSingle",
@@ -231,7 +231,7 @@ namespace Net.Code.ADONet.SourceGenerators
                 SpecialType.System_String => nameof(IDataRecord.GetString),
                 _ => (type.ContainingNamespace?.ToDisplayString(), type.MetadataName) switch
                 {
-                    ("System", "Guid") => nameof(IDataRecord.GetGuid),
+                    ("System", "Guid") => "ReadGuid",
                     ("System", "TimeSpan") => "GetTimeSpan",
                     ("System", "DateTimeOffset") => "GetDateTimeOffset",
                     ("System", "DateOnly") => "GetDateOnly",

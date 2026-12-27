@@ -39,12 +39,17 @@ public sealed class KeyAnalyzer : DiagnosticAnalyzer
         if (method.Name is not ("SelectOne" or "SelectOneAsync") || method.TypeArguments is not [INamedTypeSymbol type]
             || method.ContainingNamespace?.ToDisplayString() != "Net.Code.ADONet")
             return;
+        // the key of a hand-written IMapToTable<T> is not known
+        if (!type.GetAttributes().Any(a => a.AttributeClass is { Name: "MapFromDataRecordAttribute", ContainingNamespace.Name: "ADONet" })) return;
         if (call.Arguments.FirstOrDefault(a => a.Parameter?.Name == "key")?.Value is not { } argument) return;
         while (argument is IConversionOperation { IsImplicit: true } conversion) argument = conversion.Operand;
         if (argument.Type is not { } passed) return;
 
         var keys = new MapperInfo(type).TableColumns.Where(c => c is { IsKey: true, HasGetter: true }).ToList();
-        if (keys.Count == 0 || Matches(PropertyInfo.UnwrapNullable(passed), keys)) return;
+        if (keys.Count == 0) return;
+        // the item itself, whose static type is enough although it can have derived types
+        var isItem = SymbolEqualityComparer.Default.Equals(passed, type) && !keys.Any(k => SymbolEqualityComparer.Default.Equals(k.Type, type));
+        if (!isItem && Matches(PropertyInfo.UnwrapNullable(passed), keys)) return;
         var expected = keys.Count == 1 ? Display(keys[0]) : $"({string.Join(", ", keys.Select(Display))})";
         context.ReportDiagnostic(Diagnostic.Create(KeyDoesNotMatch, argument.Syntax.GetLocation(), type.Name, expected,
             passed.IsAnonymousType ? "an anonymous object" : passed.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)));
@@ -74,5 +79,5 @@ public sealed class KeyAnalyzer : DiagnosticAnalyzer
         => !IsExact(passed) || !IsExact(key) || SymbolEqualityComparer.Default.Equals(passed, key);
 
     // a value of the type has exactly that type
-    private static bool IsExact(ITypeSymbol type) => type is INamedTypeSymbol { IsSealed: true } or { IsValueType: true, TypeKind: not TypeKind.TypeParameter };
+    private static bool IsExact(ITypeSymbol type) => type is IArrayTypeSymbol or INamedTypeSymbol { IsSealed: true } or { IsValueType: true, TypeKind: not TypeKind.TypeParameter };
 }
