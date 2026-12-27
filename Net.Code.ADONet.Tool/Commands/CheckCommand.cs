@@ -19,6 +19,7 @@ internal static class CheckCommand
     public const string InvalidSql = "invalid-sql";
     public const string MissingColumn = "missing-column";
     public const string NullableColumn = "nullable-column";
+    public const string ColumnType = "column-type";
     public const string NotConstant = "not-constant";
     public const string NotAnalyzed = "not-analyzed";
 
@@ -42,17 +43,18 @@ internal static class CheckCommand
                 notChecked.Add(Message(NotConstant, use.Sql is null ? "The SQL is not constant." : "The SQL is empty."));
                 continue;
             }
-            if (!described.TryGetValue(use.Sql, out var result))
+            var result = await DescribeAsync(use.Sql, []);
+            // the database cannot deduce a type, but the C# code supplies it
+            var types = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            while (result.Error is ParameterTypeException { Names: var names })
             {
-                try
+                var added = false;
+                foreach (var name in names)
                 {
-                    result = (await database.DescribeAsync(use.Sql, new Dictionary<string, string>(), cancellationToken), null);
+                    if (use.ParameterTypes?.GetValueOrDefault(name) is { } csharp && database.ParameterType(csharp) is { } databaseType) added |= types.TryAdd(name, databaseType);
                 }
-                catch (Exception e) when (e is SqlRejectedException or SqlNotAnalyzedException)
-                {
-                    result = (null, (NetsqlException)e);
-                }
-                described.Add(use.Sql, result);
+                if (!added) break;
+                result = await DescribeAsync(use.Sql, types);
             }
             if (result.Error is SqlNotAnalyzedException unknown)
             {
@@ -73,11 +75,34 @@ internal static class CheckCommand
                     ?? query.Columns.FirstOrDefault(c => c.Name.Equals(property.Column, StringComparison.OrdinalIgnoreCase));
                 if (column is null)
                     problems.Add(Message(MissingColumn, $"{type.Name} maps column '{property.Column}', which the query does not return."));
-                else if (column.Nullable is true && property.RejectsNull)
-                    problems.Add(Message(NullableColumn, $"Column '{column.Name}' can be NULL, but {type.Name}.{property.Name} is not nullable."));
+                else
+                {
+                    if (column.Nullable is true && property.RejectsNull)
+                        problems.Add(Message(NullableColumn, $"Column '{column.Name}' can be NULL, but {type.Name}.{property.Name} is not nullable."));
+                    if (ClrTypes.Find(column.CSharpType) is { } from && property.Type is { } to
+                        && (!MappingValidation.IsCompatible(from, to) || MappingValidation.IsNarrowing(from, to)))
+                        problems.Add(Message(ColumnType, $"Column '{column.Name}' is {column.Type}, which does not fit {type.Name}.{property.Name} ({property.TypeName})."));
+                }
             }
         }
         return new CheckResult(count, problems, notChecked);
+
+        async Task<(QueryDescription? Query, NetsqlException? Error)> DescribeAsync(string sql, Dictionary<string, string> types)
+        {
+            var key = string.Join('\0', types.OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => $"{t.Key}={t.Value}").Prepend(sql));
+            if (described.TryGetValue(key, out var known)) return known;
+            (QueryDescription?, NetsqlException?) result;
+            try
+            {
+                result = (await database.DescribeAsync(sql, new Dictionary<string, string>(types), cancellationToken), null);
+            }
+            catch (Exception e) when (e is SqlRejectedException or SqlNotAnalyzedException)
+            {
+                result = (null, (NetsqlException)e);
+            }
+            described.Add(key, result);
+            return result;
+        }
     }
 
     public static string ToText(CheckResult result)

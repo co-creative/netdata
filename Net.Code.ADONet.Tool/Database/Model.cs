@@ -15,6 +15,9 @@ internal interface IDatabase
     /// <exception cref="SqlRejectedException">The SQL is not valid.</exception>
     /// <exception cref="SqlNotAnalyzedException">The database cannot tell.</exception>
     Task<QueryDescription> DescribeAsync(string sql, IReadOnlyDictionary<string, string> parameterTypes, CancellationToken cancellationToken);
+
+    /// <summary>The database type of a parameter whose value has this C# type (<c>int</c>, <c>DateOnly</c>), or null.</summary>
+    string? ParameterType(string csharpType);
 }
 
 /// <summary>A table or view. <paramref name="Kind"/> is <c>table</c> or <c>view</c>.</summary>

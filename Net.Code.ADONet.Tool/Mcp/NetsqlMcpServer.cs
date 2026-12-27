@@ -39,7 +39,8 @@ internal static class NetsqlMcpServer
                 options.ServerInstructions = Instructions;
             })
             .WithStreamServerTransport(input, output)
-            .WithTools(tools);
+            .WithTools(tools)
+            .WithRequestFilters(filters => filters.AddCallToolFilter(ToolCall.CheckArguments));
         return builder.Build();
     }
 

@@ -66,6 +66,8 @@ internal sealed class FakeDatabase : IDatabase
         return Task.FromResult(Answer(sql));
     }
 
+    public string? ParameterType(string csharpType) => csharpType == "string" ? "nvarchar(4000)" : null;
+
     public static TableInfo Table(string name, string schema = "dbo")
         => new(schema, name, "table", [new ColumnInfo("Id", "int", false, true), new ColumnInfo("Name", "nvarchar(50)", true, false)], ["Id"], []);
 

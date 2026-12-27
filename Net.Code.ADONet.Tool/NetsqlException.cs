@@ -1,7 +1,11 @@
 namespace Net.Code.ADONet.Tool;
 
 /// <summary>The tool could not do its work: the message is one sentence for the user, without connection details.</summary>
-internal class NetsqlException(string message) : Exception(message);
+internal class NetsqlException(string message) : Exception(message)
+{
+    /// <summary>An argument for a message, unless it can be a connection string that was passed by mistake.</summary>
+    public static string Show(string argument) => argument.AsSpan().ContainsAny('=', ';', '@') ? "..." : argument;
+}
 
 /// <summary>The database rejects the SQL; the message is the database's.</summary>
 internal sealed class SqlRejectedException(string message) : NetsqlException(message);

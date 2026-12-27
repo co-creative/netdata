@@ -79,6 +79,27 @@ internal sealed partial class SqlServerDatabase(ConnectionSettings settings) : I
         }
     }
 
+    public string? ParameterType(string csharpType) => csharpType switch
+    {
+        "bool" => "bit",
+        "byte" => "tinyint",
+        "short" => "smallint",
+        "int" => "int",
+        "long" => "bigint",
+        "float" => "real",
+        "double" => "float",
+        "decimal" => "decimal(38,10)",
+        "string" => "nvarchar(4000)",
+        "char" => "nvarchar(1)",
+        "byte[]" => "varbinary(8000)",
+        "Guid" => "uniqueidentifier",
+        "DateTime" => "datetime2",
+        "DateTimeOffset" => "datetimeoffset",
+        "DateOnly" => "date",
+        "TimeOnly" or "TimeSpan" => "time",
+        _ => null,
+    };
+
     public async Task<QueryDescription> DescribeAsync(string sql, IReadOnlyDictionary<string, string> parameterTypes, CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);

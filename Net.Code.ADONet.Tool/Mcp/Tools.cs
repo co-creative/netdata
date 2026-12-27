@@ -73,7 +73,7 @@ internal static class ProjectTools
 {
     [McpServerTool(Name = "db_check", Title = "Check the project's SQL", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description("Checks every constant db.Sql(\"...\") in the user's C# project against the database: SQL the database rejects, mapped columns " +
-        "the query does not return, and nullable columns read into non-nullable properties. Reads the files as they are now. " +
+        "the query does not return or whose type does not fit the property, and nullable columns read into non-nullable properties. Reads the files as they are now. " +
         "It evaluates the project's build files, as dotnet build does, but does not run the SQL.")]
     public static Task<CallToolResult> Check(McpSettings settings, ILogger<McpSettings> logger, CancellationToken cancellationToken = default)
         => ToolCall.RunAsync(logger, async () =>
@@ -87,6 +87,27 @@ internal static class ProjectTools
 /// <summary>Turns the outcome of a command into a tool result.</summary>
 internal static class ToolCall
 {
+    /// <summary>Says which argument is missing or has another type. The server itself only reports that the call failed.</summary>
+    public static McpRequestHandler<CallToolRequestParams, CallToolResult> CheckArguments(McpRequestHandler<CallToolRequestParams, CallToolResult> next)
+        => async (context, cancellationToken) =>
+        {
+            if (context.MatchedPrimitive is McpServerTool { ProtocolTool: { InputSchema: var schema } tool })
+            {
+                var arguments = context.Params?.Arguments;
+                bool Has(string name) => arguments is not null && arguments.TryGetValue(name, out var value) && value.ValueKind is not JsonValueKind.Null;
+                var required = schema.TryGetProperty("required", out var names) ? names.EnumerateArray().Select(n => n.GetString()!).ToList() : [];
+                if (required.Where(n => !Has(n)).ToList() is { Count: > 0 } missing)
+                    return Text($"{tool.Name} needs the argument {string.Join(" and ", missing.Select(n => $"'{n}'"))}.", isError: true);
+                foreach (var property in schema.GetProperty("properties").EnumerateObject().Where(p => Has(p.Name)))
+                {
+                    var array = property.Value.TryGetProperty("items", out _);
+                    if (arguments![property.Name].ValueKind != (array ? JsonValueKind.Array : JsonValueKind.String))
+                        return Text($"The argument '{property.Name}' of {tool.Name} must be {(array ? "an array of strings" : "a string")}.", isError: true);
+                }
+            }
+            return await next(context, cancellationToken);
+        };
+
     public static async Task<CallToolResult> RunAsync(ILogger logger, Func<Task<string>> work)
     {
         try

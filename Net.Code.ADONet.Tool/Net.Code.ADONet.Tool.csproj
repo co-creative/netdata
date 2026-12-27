@@ -32,6 +32,8 @@
          older Roslyn on purpose, and this tool needs the latest to understand current C#. -->
     <Compile Include="..\Net.Code.ADONet.SourceGenerators\Sql\*.cs" LinkBase="Shared" Exclude="..\Net.Code.ADONet.SourceGenerators\Sql\SqlLiteralAnalyzer.cs;..\Net.Code.ADONet.SourceGenerators\Sql\InternalsVisibleTo.cs" />
     <Compile Include="..\Net.Code.ADONet.SourceGenerators\ColumnNames.cs;..\Net.Code.ADONet.SourceGenerators\SourceGenerationHelper.cs;..\Net.Code.ADONet.SourceGenerators\SourceBuilder.cs;..\Net.Code.ADONet.SourceGenerators\Models.cs" LinkBase="Shared" />
+    <!-- the rules by which the library accepts a column type; internal there -->
+    <Compile Include="..\Net.Code.ADONet\MappingValidation.Types.cs" LinkBase="Shared" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.13.0" />

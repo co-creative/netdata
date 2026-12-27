@@ -206,10 +206,32 @@ public abstract class NetsqlTest<T>(DatabaseFixture<T> fixture, string provider)
     [Test]
     public async Task Check_compares_SQL_and_a_type_with_the_database()
     {
-        var type = new MappedType("Person", [new("Id", "id", true), new("LastName", "last_name", true), new("Email", "email", false)]);
+        var type = new MappedType("Person", [new("Id", "id", true, typeof(short), "short"), new("LastName", "last_name", true), new("Email", "email", false)]);
         var result = await CheckCommand.RunAsync(Database, [new("A.cs", 1, "SELECT * FROM ns_person", type), new("A.cs", 2, "SELECT surname FROM ns_person", null), new("A.cs", 3, "SELECT id FROM ns_view", type)], ".", None);
         await Assert.That(string.Join(",", result.Problems.Select(p => $"{p.Line}:{p.Kind}")))
-            .IsEqualTo("1:nullable-column,1:missing-column,2:invalid-sql,3:missing-column,3:missing-column");
+            .IsEqualTo("1:column-type,1:nullable-column,1:missing-column,2:invalid-sql,3:column-type,3:missing-column,3:missing-column");
+    }
+
+    /// <summary>The database rejects a type it does not know, so this checks every name that ParameterType gives.</summary>
+    [Test]
+    [Arguments("first_name", "string")]
+    [Arguments("age", "int")]
+    [Arguments("age", "decimal")]
+    public async Task Check_uses_the_parameter_types_of_the_code(string column, string type)
+    {
+        var sql = $"SELECT id FROM ns_person WHERE @p IS NULL OR {column} = @p";
+        var result = await CheckCommand.RunAsync(Database, [new("A.cs", 1, sql, null, new Dictionary<string, string> { ["p"] = type })], ".", None);
+        await Assert.That(CheckCommand.ToText(result)).StartsWith("1 SQL text checked, 0 problems, 0 not checked");
+    }
+
+    [Test]
+    public async Task Every_parameter_type_is_a_type_of_the_database()
+    {
+        foreach (var type in new[] { "bool", "byte", "char", "short", "int", "long", "float", "double", "decimal", "string", "byte[]", "Guid", "DateTime", "DateTimeOffset", "DateOnly", "TimeOnly", "TimeSpan" })
+        {
+            var query = await Database.DescribeAsync("SELECT @p AS p", new Dictionary<string, string> { ["p"] = Database.ParameterType(type)! }, None);
+            await Assert.That(query.Columns[0].CSharpType).IsNotNull();
+        }
     }
 
     [Test]

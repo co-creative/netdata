@@ -86,12 +86,14 @@ netsql describe "SELECT o.Id, o.Note, c.Name FROM Orders o LEFT JOIN Customer c 
 
 ```text
 parameters
-  total  decimal(9,2)
+  total  decimal(38,19)
 columns
   Id    int            int     not null
   Note  nvarchar(100)  string  null
   Name  nvarchar(50)   string  null
 ```
+
+The type of a parameter is the one the database suggests, which can be wider than the column.
 
 A column has its name, database type, C# type, and whether it can be `NULL`: `not null` only when the database guarantees it for this query, `null` when it can be, and `null unknown` otherwise. PostgreSQL knows it only for a column that comes straight from a table; for an expression, a view, or `NOT NULL` columns in a query with an outer join, the answer is unknown. `--json` writes the same as JSON.
 
@@ -147,17 +149,19 @@ netsql check src/Shop/Shop.csproj
 Orders.cs(12): The database rejects the SQL: Invalid column name 'Surname'.
 Orders.cs(31): Order maps column 'Note', which the query does not return.
 Orders.cs(31): Column 'Total' can be NULL, but Order.Total is not nullable.
+Orders.cs(44): Column 'Quantity' is bigint, which does not fit Line.Quantity (int).
 
-24 SQL texts checked, 3 problems, 2 not checked
+24 SQL texts checked, 4 problems, 2 not checked
   not checked: Search.cs(18): The SQL is not constant.
   not checked: Import.cs(40): The SQL uses a temporary table: Invalid object name '#rows'.
 ```
 
-It reads the project as the compiler does, asks the database about every constant SQL text passed to `db.Sql`, and compares the first result set with the type the call reads into, also for `SELECT *`. The [analyzer](ANALYZERS.md) finds a mismatch between SQL and C# while you type; `netsql check` finds one between SQL and the database.
+It reads the project as the compiler does, asks the database about every constant SQL text passed to `db.Sql`, and compares the first result set with the type the call reads into, also for `SELECT *`: the names, the [types](MAPPING.md#checking-the-result) and whether a column can be `NULL`. For a parameter whose type the database cannot deduce (`@name IS NULL OR Name = @name`), it uses the type of the C# value. The [analyzer](ANALYZERS.md) finds a mismatch between SQL and C# while you type; `netsql check` finds one between SQL and the database.
 
-SQL that cannot be checked is listed with the reason, and is not a problem. Two limits to know:
+SQL that cannot be checked is listed with the reason, and is not a problem. Limits to know:
 
 - A nullable column stays nullable for the database when the query filters it (`WHERE Total IS NOT NULL`). Use `COALESCE`, or a nullable property.
+- Types are compared by the default rules, also when the application sets `AllowNarrowingConversions` or `CheckColumnTypes` on its own `DbConfig`.
 - PostgreSQL reports a temporary table as a table that does not exist, so SQL that uses one is reported as rejected.
 
 The project must be restored and must compile. `check` evaluates the project's build files, as `dotnet build` does, so run it only on code you trust. The connection string is removed from the environment first.

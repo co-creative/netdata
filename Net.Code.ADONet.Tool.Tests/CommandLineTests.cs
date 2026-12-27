@@ -161,6 +161,33 @@ public class CommandLineTests
     }
 
     [Test]
+    [Arguments("schema", "--connection", "Server=x;Password=TopSecret1")]
+    [Arguments("schema", "--connection=Server=x;Password=TopSecret1")]
+    [Arguments("schema", "--password", "TopSecret1")]
+    [Arguments("schema", "Server=x;Password=TopSecret1")]
+    [Arguments("Server=x;Password=TopSecret1")]
+    [Arguments("schema", "--provider", "Server=x;Password=TopSecret1")]
+    [Arguments("schema", "--provider", "sqlserver", "TopSecret1;")]
+    [Arguments("schema", "--provider", "sqlserver", "--provider", "Password=TopSecret1")]
+    [Arguments("schema", "--connection-env", "Server=x;Password=TopSecret1")]
+    [Arguments("check", "Server=x;Password=TopSecret1")]
+    [Arguments("describe", "--file", "Server=x;Password=TopSecret1")]
+    [Arguments("describe", "SELECT 1", "Server=x;Password=TopSecret1")]
+    public async Task A_connection_string_passed_by_mistake_is_not_shown(params string[] args)
+    {
+        var result = await _netsql.RunAsync(args);
+        await AssertFails(result);
+        await Assert.That(result.Err).DoesNotContain("TopSecret1").IgnoringCase();
+    }
+
+    [Test]
+    public async Task An_unknown_option_or_command_is_named()
+    {
+        await Assert.That((await _netsql.RunAsync("schema", "--connection", "x")).Err).Contains("'--connection'").And.Contains("NETSQL_CONNECTION");
+        await Assert.That((await _netsql.RunAsync("shema")).Err).Contains("'shema'");
+    }
+
+    [Test]
     public async Task Describe_writes_text_and_json()
     {
         _netsql.Database.Answer = _ => new QueryDescription([new("age", "int")],

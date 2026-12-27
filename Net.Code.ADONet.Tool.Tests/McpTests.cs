@@ -71,6 +71,25 @@ public class McpTests
     }
 
     [Test]
+    public async Task A_missing_or_wrong_argument_is_named()
+    {
+        await using var server = await Server.StartAsync(new McpSettings(_database, null));
+        foreach (var (tool, arguments, expected) in new (string, object, string)[]
+        {
+            ("db_describe", new { }, "db_describe needs the argument 'sql'."),
+            ("db_record", new { @namespace = "X" }, "db_record needs the argument 'sql' and 'name'."),
+            ("db_describe", new { sql = 1 }, "The argument 'sql' of db_describe must be a string."),
+            ("db_schema", new { tables = "Order*" }, "The argument 'tables' of db_schema must be an array of strings."),
+        })
+        {
+            var result = await server.CallAsync(tool, arguments);
+            await Assert.That(result.IsError).IsTrue();
+            await Assert.That(Text(result)).IsEqualTo(expected);
+        }
+        await Assert.That((await server.CallAsync("db_schema", new { tables = (string[]?)null })).IsError is true).IsFalse();
+    }
+
+    [Test]
     public async Task A_large_schema_gives_only_names()
     {
         _database.Tables = [.. Enumerable.Range(0, 51).Select(i => FakeDatabase.Table($"T{i}"))];

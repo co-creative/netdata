@@ -79,6 +79,26 @@ internal sealed partial class PostgreSqlDatabase(ConnectionSettings settings) : 
         }
     }
 
+    public string? ParameterType(string csharpType) => csharpType switch
+    {
+        "bool" => "boolean",
+        "byte" or "short" => "smallint",
+        "int" => "integer",
+        "long" => "bigint",
+        "float" => "real",
+        "double" => "double precision",
+        "decimal" => "numeric",
+        "string" or "char" => "text",
+        "byte[]" => "bytea",
+        "Guid" => "uuid",
+        "DateTime" => "timestamp",
+        "DateTimeOffset" => "timestamptz",
+        "DateOnly" => "date",
+        "TimeOnly" => "time",
+        "TimeSpan" => "interval",
+        _ => null,
+    };
+
     public async Task<QueryDescription> DescribeAsync(string sql, IReadOnlyDictionary<string, string> parameterTypes, CancellationToken cancellationToken)
     {
         var text = SqlText.Parse(sql);

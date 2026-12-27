@@ -50,7 +50,7 @@ internal static class SqlCallChain
         }
     }
 
-    internal readonly record struct Supplied(string Name, string Written, Location Location);
+    internal readonly record struct Supplied(string Name, string Written, Location Location, ITypeSymbol? Type);
 
     /// <summary>
     /// Follows the chain from <c>Sql(…)</c> up to the execution method. False when the chain is not a single
@@ -79,12 +79,14 @@ internal static class SqlCallChain
                     // any overload with a name: (name, value), (name, value, dbType, size), (name, values, udtTypeName)
                     var name = call.Arguments.FirstOrDefault(a => a.Parameter is { Name: "name", Type.SpecialType: SpecialType.System_String });
                     if (name?.Value.ConstantValue is not { HasValue: true, Value: string written }) return false;
-                    supplied.Add(new(Normalize(written), written, CallLocation(call)));
+                    var value = call.Arguments.FirstOrDefault(a => a.Parameter?.Name == "value")?.Value;
+                    while (value is IConversionOperation { IsImplicit: true } conversion) value = conversion.Operand;
+                    supplied.Add(new(Normalize(written), written, CallLocation(call), value?.Type));
                     break;
                 case "WithParameters" when onBuilder && method.TypeArguments.Length == 1:
-                    if (PropertyNames(method.TypeArguments[0]) is not { } names) return false;
+                    if (Properties(method.TypeArguments[0]) is not { } properties) return false;
                     var location = CallLocation(call);
-                    supplied.AddRange(names.Select(n => new Supplied(n, n, location)));
+                    supplied.AddRange(properties.Select(p => new Supplied(p.Key, p.Key, location, p.Value)));
                     break;
                 default:
                     return false;
@@ -121,11 +123,11 @@ internal static class SqlCallChain
     }
 
     /// <summary>
-    /// The parameter names <c>WithParameters</c> binds for the static type: its public readable instance properties,
+    /// The parameters <c>WithParameters</c> binds for the static type, with their types: its public readable instance properties,
     /// inherited ones included. Null unless the runtime type is the static type: an anonymous type, a struct or a
     /// sealed class.
     /// </summary>
-    static IReadOnlyCollection<string>? PropertyNames(ITypeSymbol type)
+    static IReadOnlyDictionary<string, ITypeSymbol>? Properties(ITypeSymbol type)
     {
         var known = type switch
         {
@@ -135,16 +137,16 @@ internal static class SqlCallChain
             _ => false,
         };
         if (!known) return null;
-        var names = new HashSet<string>(StringComparer.Ordinal);
+        var properties = new Dictionary<string, ITypeSymbol>(StringComparer.Ordinal);
         for (var t = type; t is not null; t = t.BaseType)
         {
             foreach (var p in t.GetMembers().OfType<IPropertySymbol>())
             {
-                if (!p.IsStatic && !p.IsIndexer && p.GetMethod is { DeclaredAccessibility: Accessibility.Public })
-                    names.Add(p.Name);
+                if (!p.IsStatic && !p.IsIndexer && p.GetMethod is { DeclaredAccessibility: Accessibility.Public } && !properties.ContainsKey(p.Name))
+                    properties.Add(p.Name, p.Type);
             }
         }
-        return names;
+        return properties;
     }
 
     /// <summary>The <c>[MapFromDataRecord]</c> type the chain reads the given result set into, or null.</summary>

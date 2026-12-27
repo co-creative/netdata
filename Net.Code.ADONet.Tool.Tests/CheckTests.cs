@@ -63,6 +63,31 @@ public class CheckTests
     }
 
     [Test]
+    public async Task Column_types_and_the_parameter_types_of_the_code_are_used()
+    {
+        _netsql.Database.Answer = sql => sql.Contains("@name", StringComparison.Ordinal) && _netsql.Database.Described[^1].Types.Count == 0
+            ? throw new ParameterTypeException(["name"])
+            : FakeDatabase.Columns(new("Id", "bigint", "long", false), new("Name", "int", "int", false), new("Email", "geography", null, false));
+        using var sample = await SampleProject.CreateAsync("""
+            var name = "x";
+            db.Sql("SELECT * FROM Person WHERE @name IS NULL OR Name = @name").WithParameters(new { name }).Single<Person>();
+            db.Sql("SELECT * FROM Person WHERE @name IS NULL OR Name = @name").WithParameter("name", 1).AsNonQuery();
+            """);
+        _netsql.Folder = sample.Folder;
+        var result = await _netsql.RunAsync("check");
+        await Assert.That(result.Err).IsEqualTo("");
+        await Assert.That(result.Out).IsEqualTo("""
+            Code.cs(6): Column 'Id' is bigint, which does not fit Person.Id (int).
+            Code.cs(6): Column 'Name' is int, which does not fit Person.Name (string).
+
+            1 SQL text checked, 2 problems, 1 not checked
+              not checked: Code.cs(7): The database cannot deduce the type of parameter 'name'.
+
+            """.ReplaceLineEndings("\n"));
+        await Assert.That(_netsql.Database.Described[1].Types["name"]).IsEqualTo("nvarchar(4000)");
+    }
+
+    [Test]
     public async Task A_project_that_is_not_restored_is_an_error()
     {
         using var sample = await SampleProject.CreateAsync("db.Sql(\"SELECT 1\").AsNonQuery();", restore: false);

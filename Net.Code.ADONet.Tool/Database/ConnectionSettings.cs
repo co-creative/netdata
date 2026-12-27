@@ -41,10 +41,10 @@ internal sealed class ConnectionSettings
             throw new NetsqlException($"No database provider: use --provider or the environment variable {ProviderVariable}, with {SqlServer} or {PostgreSql}.");
         provider = provider.Trim().ToLowerInvariant();
         if (provider is not (SqlServer or PostgreSql))
-            throw new NetsqlException($"The provider '{provider}' is not supported; use {SqlServer} or {PostgreSql}.");
+            throw new NetsqlException($"The provider '{NetsqlException.Show(provider)}' is not supported; use {SqlServer} or {PostgreSql}.");
         var connectionString = variable(connectionVariable);
         if (string.IsNullOrWhiteSpace(connectionString))
-            throw new NetsqlException($"The environment variable {connectionVariable} is not set; it must hold the connection string.");
+            throw new NetsqlException($"The environment variable {NetsqlException.Show(connectionVariable)} is not set; it must hold the connection string.");
         try
         {
             return new ConnectionSettings(provider, connectionString, Secrets(provider, connectionString));

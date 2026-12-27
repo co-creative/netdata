@@ -24,7 +24,7 @@ internal static class NetsqlCommandLine
         // System.CommandLine would print its help to standard output and return 1, which means problems found
         if (parsed.Errors.Count > 0)
         {
-            var messages = parsed.Errors.Select(e => OneLine(e.Message)).Distinct();
+            var messages = UsageErrors(parsed, args);
             await stderr.WriteLineAsync($"netsql: {string.Join(" ", messages)} Run 'netsql --help' for usage.");
             return ExitCodes.CouldNotRun;
         }
@@ -64,7 +64,7 @@ internal static class NetsqlCommandLine
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                throw new NetsqlException($"The file '{file}' cannot be written: {e.Message}");
+                throw FileError(file, "written", e);
             }
             return ("", ExitCodes.Success);
         }));
@@ -194,6 +194,34 @@ internal static class NetsqlCommandLine
         return ExitCodes.CouldNotRun;
     }
 
+    /// <summary>
+    /// What is wrong with the arguments, without their values: a connection string that is passed by mistake must not end up
+    /// in a log. An option is shown up to its value, and a word only when nothing before it was unknown.
+    /// </summary>
+    private static IEnumerable<string> UsageErrors(ParseResult parsed, string[] args)
+    {
+        var unknown = parsed.UnmatchedTokens;
+        if (unknown.Count > 0)
+        {
+            var name = unknown[0].StartsWith('-') ? unknown[0].Split('=', ':')[0] : NetsqlException.Show(unknown[0]);
+            yield return $"Unrecognized command or argument '{name}'.";
+            if (name.StartsWith("--conn", StringComparison.OrdinalIgnoreCase))
+                yield return $"The connection string comes from the environment variable {ConnectionSettings.DefaultConnectionVariable}.";
+        }
+        var commands = parsed.RootCommandResult.Command.Subcommands.Select(c => c.Name).ToHashSet();
+        var values = args.Where(a => a.Length > 0 && !a.StartsWith('-') && !commands.Contains(a)).ToList();
+        foreach (var message in parsed.Errors.Select(e => OneLine(e.Message)).Distinct())
+        {
+            if (unknown.Any(u => message.Contains($"'{OneLine(u)}'", StringComparison.Ordinal))) continue;
+            yield return values.Aggregate(message, (m, v) => m.Replace(OneLine(v), "...", StringComparison.Ordinal));
+        }
+    }
+
+    // the exception's message repeats the path
+    private static NetsqlException FileError(string file, string action, Exception e) => NetsqlException.Show(file) == file
+        ? new($"The file '{file}' cannot be {action}: {e.Message}")
+        : new($"The file cannot be {action}: {e.GetType().Name}.");
+
     private static string OneLine(string message)
         => string.Join(" ", message.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
@@ -267,7 +295,7 @@ internal static class NetsqlCommandLine
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                throw new NetsqlException($"The file '{file}' cannot be read: {e.Message}");
+                throw FileError(file, "read", e);
             }
         }
     }

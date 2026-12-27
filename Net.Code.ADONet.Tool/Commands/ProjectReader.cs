@@ -15,13 +15,17 @@ namespace Net.Code.ADONet.Tool.Commands;
 /// <param name="Line">The line of the SQL, from 1.</param>
 /// <param name="Sql">The SQL text.</param>
 /// <param name="Mapped">The type the first result set is read into, when the call chain says so.</param>
-internal sealed record SqlUse(string File, int Line, string? Sql, MappedType? Mapped);
+/// <param name="ParameterTypes">The C# types of the parameters that the call chain supplies, as far as it shows them.</param>
+internal sealed record SqlUse(string File, int Line, string? Sql, MappedType? Mapped, IReadOnlyDictionary<string, string>? ParameterTypes = null);
 
 /// <summary>A type with a generated mapper, and the columns it reads.</summary>
 internal sealed record MappedType(string Name, IReadOnlyList<MappedProperty> Properties);
 
-/// <summary>A mapped property; <paramref name="RejectsNull"/> when its type says that it is never null.</summary>
-internal sealed record MappedProperty(string Name, string Column, bool RejectsNull);
+/// <summary>
+/// A mapped property; <paramref name="RejectsNull"/> when its type says that it is never null. <paramref name="Type"/> is the
+/// type to check a column with, and <paramref name="TypeName"/> its name in C#.
+/// </summary>
+internal sealed record MappedProperty(string Name, string Column, bool RejectsNull, Type? Type = null, string? TypeName = null);
 
 /// <summary>Reads the SQL in a C# project, as the compiler sees it.</summary>
 internal static class ProjectReader
@@ -32,9 +36,9 @@ internal static class ProjectReader
         var full = Path.GetFullPath(path ?? ".", currentDirectory);
         if (File.Exists(full))
         {
-            return full.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) ? full : throw new NetsqlException($"'{path}' is not a C# project.");
+            return full.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) ? full : throw new NetsqlException($"'{NetsqlException.Show(path!)}' is not a C# project.");
         }
-        if (!Directory.Exists(full)) throw new NetsqlException($"The project '{path}' does not exist.");
+        if (!Directory.Exists(full)) throw new NetsqlException($"The project '{NetsqlException.Show(path!)}' does not exist.");
         var projects = Directory.GetFiles(full, "*.csproj");
         return projects.Length switch
         {
@@ -89,7 +93,18 @@ internal static class ProjectReader
                 var argument = operation.Arguments[0].Value;
                 var position = argument.Syntax.GetLocation().GetLineSpan();
                 var sql = argument.ConstantValue is { HasValue: true, Value: string text } ? text : null;
-                result.Add(new SqlUse(position.Path, position.StartLinePosition.Line + 1, sql, sql is null ? null : ReadInto(operation, symbols)));
+                var line = position.StartLinePosition.Line + 1;
+                if (sql is null || !SqlCallChain.TryCollectChain(operation, symbols, out var supplied, out var execute))
+                {
+                    result.Add(new SqlUse(position.Path, line, sql, null));
+                    continue;
+                }
+                var types = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var parameter in supplied)
+                {
+                    if (ClrTypes.OfParameter(parameter.Type) is { } type) types[parameter.Name] = type;
+                }
+                result.Add(new SqlUse(position.Path, line, sql, ReadInto(execute, symbols), types));
             }
         }
         return result;
@@ -103,14 +118,13 @@ internal static class ProjectReader
         _ => false,
     };
 
-    private static MappedType? ReadInto(IInvocationOperation sql, SqlCallChain.Symbols symbols)
+    private static MappedType? ReadInto(IInvocationOperation execute, SqlCallChain.Symbols symbols)
     {
-        if (!SqlCallChain.TryCollectChain(sql, symbols, out _, out var execute)) return null;
         var method = execute.TargetMethod.Name;
         if (!SqlCallChain.TypedReads.Contains(method) && !SqlCallChain.MultipleReads.Contains(method)) return null;
         // the database describes the first result set
         if (SqlCallChain.MappedType(execute, 0, symbols) is not { } type || MappedColumns.Of(type) is null) return null;
-        return new MappedType(type.Name, [.. new MapperInfo(type).Properties.Select(p => new MappedProperty(p.Name, p.ColumnName, p.RejectsNull))]);
+        return new MappedType(type.Name, [.. new MapperInfo(type).Properties.Select(p => new MappedProperty(p.Name, p.ColumnName, p.RejectsNull, ClrTypes.OfProperty(p.Type), ClrTypes.Name(p.Type)))]);
     }
 
     private static NetsqlException NotLoaded(string projectFile, string reason)
