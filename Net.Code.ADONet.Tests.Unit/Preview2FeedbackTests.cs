@@ -20,6 +20,12 @@ namespace Net.Code.ADONet.Tests.Unit;
 [MapFromDataRecord] public partial record DoubleValue(double V);
 [MapFromDataRecord] public partial record NullableLongValue(long? V);
 
+public enum SmallEnum : byte { A, B }
+[MapFromDataRecord] public partial record DayValue(DayOfWeek V);
+[MapFromDataRecord] public partial record SmallEnumValue(SmallEnum V);
+[MapFromDataRecord] public partial record BoolValue(bool V);
+public record BoolStored(int Id, bool Flag);
+
 public record TextStored(int Id, Guid Code, DateOnly Day, TimeOnly Clock, TimeSpan Duration, DateTimeOffset Stamp, decimal Price);
 public record KeyOnly([property: Key] int A, [property: Key] int B);
 public record Attachment(int Id, byte[]? Data);
@@ -121,7 +127,42 @@ public class Preview2FeedbackTests
         await Assert.That(() => Value(1m, DbConfig.Oracle).Single<IntValue>()).ThrowsExactly<InvalidCastException>();
     }
 
+    [Test]
+    public async Task An_enum_reads_an_integer_that_fits_and_rejects_the_rest()
+    {
+        foreach (var v in new object[] { (byte)1, (short)1, 1, 1L })
+            await Assert.That(Value(v).Single<SmallEnumValue>().V).IsEqualTo(SmallEnum.B);
+        await Assert.That(() => Value(5000000000).Single<DayValue>()).ThrowsExactly<OverflowException>();
+        await Assert.That(() => Value(300).Single<SmallEnumValue>()).ThrowsExactly<OverflowException>();
+        await Assert.That(() => Value(-1).Single<SmallEnumValue>()).ThrowsExactly<OverflowException>();
+        await Narrowing<DayValue>(1m);
+        await Narrowing<DayValue>(1d);
+        await Narrowing<DayValue>(1f);
+        // Oracle: every number is a decimal, so the value decides
+        await Assert.That(Value(1m, DbConfig.Oracle).Single<DayValue>().V).IsEqualTo(DayOfWeek.Monday);
+        foreach (var v in new object[] { 1.9m, 1.9d, 1.9f })
+            await Assert.That(() => Value(v, DbConfig.Oracle).Single<DayValue>()).ThrowsExactly<OverflowException>();
+    }
+
+    [Test]
+    public async Task A_bool_reads_any_number()
+    {
+        foreach (var v in new object[] { (byte)1, (short)-1, 1, 2L, 1m, 0.5f, 0.5d, true })
+            await Assert.That(Value(v).Single<BoolValue>().V).IsTrue();
+        foreach (var v in new object[] { (byte)0, (short)0, 0, 0L, 0m, 0f, 0d, false })
+            await Assert.That(Value(v).Single<BoolValue>().V).IsFalse();
+    }
+
     // ---- CRUD
+
+    [Test]
+    public async Task Crud_reads_a_bool_from_a_text_column()
+    {
+        using var db = Sqlite("CREATE TABLE BoolStored (Id INTEGER, Flag TEXT)");
+        db.Insert([new BoolStored(1, true), new BoolStored(2, false)]);
+        await Assert.That(db.SelectAll<BoolStored>().Select(b => b.Flag)).IsEquivalentTo([true, false]);
+        await Assert.That(ConvertTo<bool>.From("True")).IsTrue();
+    }
 
     [Test]
     [Arguments("en-US")]

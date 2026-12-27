@@ -205,7 +205,7 @@ public class Db : IDb
     }
 
     // System.Data.SQLite and Npgsql throw ObjectDisposedException from Connection once the transaction is disposed.
-    private static bool HasNoConnection(DbTransaction transaction)
+    internal static bool HasNoConnection(DbTransaction transaction)
     {
         try
         {

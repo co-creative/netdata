@@ -132,11 +132,11 @@ internal sealed class DbTransactionScope(Db owner, DbTransaction transaction) : 
         owner.Ended(this);
     }
 
-    // MySQL would accept the commit, of nothing. SqlClient throws by itself.
+    // MySQL would accept the commit, of nothing. Other providers throw, but do not say why it has ended.
     private void ThrowIfRolledBack()
     {
-        if (IsRolledBackByDatabase)
-            throw new InvalidOperationException("The transaction cannot be committed: the database rolled it back after an error.");
+        if (IsRolledBackByDatabase || Db.HasNoConnection(transaction))
+            throw new InvalidOperationException("The transaction cannot be committed: it has already ended. The database rolled it back after an error, or it was committed or rolled back on the provider's object.");
     }
 
     private void ThrowIfCompleted()

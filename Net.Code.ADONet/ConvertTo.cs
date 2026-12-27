@@ -95,6 +95,8 @@ internal static class Converter
         : targetType == typeof(TimeOnly) ? TimeOnly.Parse(text, CultureInfo.InvariantCulture)
         : targetType == typeof(TimeSpan) ? TimeSpan.Parse(text, CultureInfo.InvariantCulture)
         // without an offset it is UTC, as Microsoft.Data.Sqlite reads it
+        // '1' and '0' in a text column, as SQLite's providers write a bool there
+        : targetType == typeof(bool) && long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) ? number != 0
         : targetType == typeof(DateTimeOffset) ? DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal)
         : null;
 

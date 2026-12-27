@@ -162,7 +162,7 @@ namespace Net.Code.ADONet.SourceGenerators
             IArrayTypeSymbol { Rank: 1, ElementType.SpecialType: SpecialType.System_Byte } => "GetByteArray",
             _ => type.SpecialType switch
             {
-                SpecialType.System_Boolean => nameof(IDataRecord.GetBoolean),
+                SpecialType.System_Boolean => "ReadBoolean",
                 SpecialType.System_Byte => "ReadByte",
                 SpecialType.System_Char => nameof(IDataRecord.GetChar),
                 SpecialType.System_DateTime => nameof(IDataRecord.GetDateTime),
@@ -224,16 +224,22 @@ namespace Net.Code.ADONet.SourceGenerators
                 return "it, or a type that contains it, is generic. Use a type without type parameters, or a mapping function.";
             if (SelfAndContainingTypes(type).Any(t => !IsAccessible(t) || t is INamedTypeSymbol { IsFileLocal: true }))
                 return "it, or a type that contains it, is private, protected or local to its file. Make it public or internal.";
+            if (type.IsStatic)
+                return "it is static, so there is nothing to create. Remove the attribute.";
             if (type.IsAbstract)
                 return "it is abstract. Mark the types that derive from it instead.";
             if (type.IsRecord)
                 return GetConstructor(type) is null
                     ? "it does not have one accessible constructor whose parameters are properties of the record, with the same name and type. Make it a positional record, or use a mapping function."
-                    : null;
-            return ((INamedTypeSymbol)type).InstanceConstructors.Any(c => c.Parameters.Length == 0 && IsAccessible(c))
-                ? null
-                : "it has no accessible constructor without parameters. Add one, or make it a record.";
+                    : HasMappedProperties(type) ? null : NoProperties;
+            if (!((INamedTypeSymbol)type).InstanceConstructors.Any(c => c.Parameters.Length == 0 && IsAccessible(c)))
+                return "it has no accessible constructor without parameters. Add one, or make it a record.";
+            return HasMappedProperties(type) ? null : NoProperties;
         }
+
+        private const string NoProperties = "it has no property that a mapper can set. Add one, with an accessible setter.";
+
+        private static bool HasMappedProperties(ITypeSymbol type) => GetProperties(type).Count > 0;
 
         // from the generated code, which is in the same assembly
         private static bool IsAccessible(ISymbol symbol) => symbol.DeclaredAccessibility

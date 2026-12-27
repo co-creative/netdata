@@ -19,6 +19,11 @@ The playground can also open a selected SQLite file as a temporary local copy at
 
 ### Fixed
 
+- **Generated mappers silently changed a number that does not fit an enum**: `5000000000` became `705032704`. It now throws `OverflowException`, and a `decimal` or floating point column for an enum is a `MappingException` before the first row.
+- Generated mappers read a number into a `bool` on SQL Server and PostgreSQL. It passed the check, then failed at the row.
+- The CRUD helpers read a `bool` that SQLite stored in a `TEXT` column.
+- `Commit` on a transaction that the database has ended says so, instead of giving the provider's message.
+- `ADONET006` also reports a static class, and a type without a property that a mapper can set.
 - **MySQL: a deadlock inside a transaction no longer lets the rest of the work through.** The server rolls the transaction back, but the provider keeps showing it as active, so later commands were committed by themselves and `Commit` succeeded. Both now throw `InvalidOperationException` until the scope is disposed.
 
 ## 8.0.0-preview.3

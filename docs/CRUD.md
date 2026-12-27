@@ -56,7 +56,7 @@ if (await db.UpdateAsync([product], cancellationToken) == 0)
     throw new InvalidOperationException($"Product {product.Id} no longer exists");
 ```
 
-The provider counts the rows. On SQL Server with `SET NOCOUNT ON` there is no count, and the result is -1. A type with only key properties has nothing to update, so `Update` throws `InvalidOperationException`.
+The provider counts the rows. On SQL Server with `SET NOCOUNT ON` there is no count, and the result is -1. Rows that a trigger changes are counted too, unless the trigger has `SET NOCOUNT ON`: without it, the count can look complete while a row was missing. A type with only key properties has nothing to update, so `Update` throws `InvalidOperationException`.
 
 ## The key for SelectOne
 

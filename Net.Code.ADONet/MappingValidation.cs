@@ -128,9 +128,12 @@ internal static class MappingValidation
     internal static bool IsNarrowing(Type fieldType, Type propertyType)
     {
         propertyType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
-        if (fieldType == propertyType || propertyType.IsEnum || CategoryOf(fieldType) != Category.Numeric)
+        if (fieldType == propertyType || CategoryOf(fieldType) != Category.Numeric)
             return false;
         var from = Type.GetTypeCode(fieldType);
+        // an integer column of any width: enums are often smaller than their column, and the read is checked
+        if (propertyType.IsEnum)
+            return !IsInteger(from);
         return Type.GetTypeCode(propertyType) switch
         {
             // PostgreSQL has no one-byte integer, so a byte property needs a smallint column; the read is checked

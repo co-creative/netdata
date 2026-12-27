@@ -83,6 +83,19 @@ public static class DataRecordGetterExtensions
             _ => record.GetDouble(i)
         };
 
+        /// <summary>Gets the value of the specified column as a bool. Also reads a number: zero is false, any other value is true.</summary>
+        public bool ReadBoolean(int i) => record.Source(i, typeof(bool)) switch
+        {
+            TypeCode.Byte => record.GetByte(i) != 0,
+            TypeCode.Int16 => record.GetInt16(i) != 0,
+            TypeCode.Int32 => record.GetInt32(i) != 0,
+            TypeCode.Int64 => record.GetInt64(i) != 0,
+            TypeCode.Decimal => record.GetDecimal(i) != 0,
+            TypeCode.Single => record.GetFloat(i) != 0,
+            TypeCode.Double => record.GetDouble(i) != 0,
+            _ => record.GetBoolean(i)
+        };
+
         // The type to read a column with, or Empty for the getter of the target type itself.
         private TypeCode Source(int i, Type target)
         {
@@ -138,7 +151,8 @@ public static class DataRecordGetterExtensions
 
         /// <summary>
         /// Gets the value of the specified column as an enum. String columns are parsed by name
-        /// (case-insensitive); integer columns of any width are converted by value.
+        /// (case-insensitive); integer columns of any width are converted by value, and a value outside the range of
+        /// the enum's underlying type throws an OverflowException.
         /// </summary>
         public TEnum GetEnum<TEnum>(int i) where TEnum : struct, Enum => record.GetFieldType(i) == typeof(string)
             ? Enum.Parse<TEnum>(record.GetString(i), ignoreCase: true)
@@ -156,8 +170,14 @@ public static class DataRecordGetterExtensions
                 : type == typeof(int) ? record.GetInt32(i)
                 : type == typeof(short) ? record.GetInt16(i)
                 : type == typeof(byte) ? record.GetByte(i)
-                : type == typeof(decimal) ? (long)record.GetDecimal(i)
-                : Convert.ToInt64(record.GetValue(i), CultureInfo.InvariantCulture);
+                : type == typeof(decimal) ? WholeNumber(record.GetDecimal(i))
+                : record.GetValue(i) switch
+                {
+                    decimal d => WholeNumber(d),
+                    double d => WholeNumber((decimal)d),
+                    float f => WholeNumber((decimal)f),
+                    var value => Convert.ToInt64(value, CultureInfo.InvariantCulture)
+                };
         }
     }
 
@@ -172,10 +192,33 @@ public static class DataRecordGetterExtensions
             || name.StartsWith("MySql", StringComparison.Ordinal);
     }
 
-    // Same result as an explicit (TEnum) cast of an integer. On .NET 8+ this does not box:
+    private static long WholeNumber(decimal value) => decimal.Truncate(value) == value
+        ? (long)value
+        : throw new OverflowException($"The value {value.ToString(CultureInfo.InvariantCulture)} is not a whole number, so it cannot be read into an enum.");
+
+    // The smallest and largest value of an enum's underlying type; the largest of an ulong is not reached by a long.
+    private static class EnumRange<TEnum> where TEnum : struct, Enum
+    {
+        public static readonly (long Min, long Max) Value = Type.GetTypeCode(typeof(TEnum)) switch
+        {
+            TypeCode.SByte => (sbyte.MinValue, sbyte.MaxValue),
+            TypeCode.Byte => (byte.MinValue, byte.MaxValue),
+            TypeCode.Int16 => (short.MinValue, short.MaxValue),
+            TypeCode.UInt16 => (ushort.MinValue, ushort.MaxValue),
+            TypeCode.Int32 => (int.MinValue, int.MaxValue),
+            TypeCode.UInt32 => (uint.MinValue, uint.MaxValue),
+            TypeCode.UInt64 => (0, long.MaxValue),
+            _ => (long.MinValue, long.MaxValue)
+        };
+    }
+
+    // Same result as an explicit checked (TEnum) cast of an integer. On .NET 8+ this does not box:
     // the JIT reduces the switch to the single branch for the enum's size.
     private static TEnum FromInt64<TEnum>(long value) where TEnum : struct, Enum
     {
+        var (min, max) = EnumRange<TEnum>.Value;
+        if (value < min || value > max)
+            throw new OverflowException($"The value {value.ToString(CultureInfo.InvariantCulture)} is outside the range of the enum {typeof(TEnum).Name}.");
         return Unsafe.SizeOf<TEnum>() switch
         {
             1 => Unsafe.BitCast<byte, TEnum>((byte)value),

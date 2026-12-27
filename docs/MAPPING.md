@@ -37,7 +37,7 @@ public partial class Customer
 
 ### Column names
 
-A property reads the column with its own name, or the name in `[Column("name")]` (from `System.ComponentModel.DataAnnotations.Schema`). `ColumnNamingConvention` on the attribute turns `UnitPrice` into `unit_price` or `UNIT_PRICE`; see [Generated mappers](SOURCE_GENERATOR.md#column-names). The convention is fixed when the code is compiled, not taken from the `Db`. Providers look up a column name ignoring case when there is no exact match. You can always rename in the SQL instead: `SELECT order_date AS OrderDate`.
+A property reads the column with its own name, or the name in `[Column("name")]` (from `System.ComponentModel.DataAnnotations.Schema`). `ColumnNamingConvention` on the attribute turns `UnitPrice` into `unit_price` or `UNIT_PRICE`, and does the same with the name in `[Column]`; see [Generated mappers](SOURCE_GENERATOR.md#column-names). The convention is fixed when the code is compiled, not taken from the `Db`. Providers look up a column name ignoring case when there is no exact match. You can always rename in the SQL instead: `SELECT order_date AS OrderDate`.
 
 ### Values
 
@@ -141,7 +141,12 @@ A numeric column must always fit the property. Otherwise the check fails before 
 | `float`, `double precision` | `double` |
 | `decimal`, `numeric` | `decimal` |
 
-For another type, use `CAST` in the SQL. `COUNT(*)` is an `int` on SQL Server, and a `bigint` on PostgreSQL and MySQL. `SUM` can return a wider type than its column.
+Two property types are wider:
+
+- a `bool` reads any number: zero is `false`, every other value `true`;
+- an enum reads any integer column, because its underlying type is often smaller than the column. A value outside the range of that type throws `OverflowException`. A `decimal` or floating point column fails the check.
+
+For another type, use `CAST` in the SQL. A `decimal` column can hold more digits than .NET's `decimal` (28): such a value throws `OverflowException` at the row. `COUNT(*)` is an `int` on SQL Server, and a `bigint` on PostgreSQL and MySQL. `SUM` can return a wider type than its column.
 
 Oracle has one numeric type, `NUMBER`, so there every numeric column passes and the provider converts the value, or throws at the row. `AllowNarrowingConversions = true` on a `DbConfig` of your own does the same for another database.
 

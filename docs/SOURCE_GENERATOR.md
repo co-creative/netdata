@@ -64,7 +64,7 @@ The interface is only implemented when the target runtime supports static abstra
 
 ## Column names
 
-By default a property `UnitPrice` reads the column `UnitPrice`, or the name in `[Column("name")]`. Set `ColumnNamingConvention` when the database names columns differently, as Oracle, DB2 and PostgreSQL usually do:
+By default a property `UnitPrice` reads the column `UnitPrice`, or the name in `[Column("name")]`. The convention also applies to that name: with `lowercase`, `[Column("LegacyName")]` reads `legacy_name`. Set `ColumnNamingConvention` when the database names columns differently, as Oracle, DB2 and PostgreSQL usually do:
 
 | Value | Column for `UnitPrice` | Matches the convention of |
 |---|---|---|

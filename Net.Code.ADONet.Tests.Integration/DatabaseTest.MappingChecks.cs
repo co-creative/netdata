@@ -27,6 +27,12 @@ namespace Net.Code.ADONet.Tests.Integration.Data
     [MapFromDataRecord]
     public partial record MappingCheckWider(long Id, int? Small, double? Single);
 
+    /// <summary>The columns Id (int) and Small (smallint) as a bool and a one-byte enum.</summary>
+    [MapFromDataRecord]
+    public partial record MappingCheckFlags(bool Id, MappingCheckSmallEnum? Small);
+
+    public enum MappingCheckSmallEnum : byte { None, Twelve = 12 }
+
     [MapFromDataRecord]
     public partial record MappingCheckDecimal(decimal Id, decimal? Small);
 
@@ -124,6 +130,10 @@ namespace IntegrationTests
                 db.Execute("UPDATE MappingCheck SET Small = 12, Single = 0.5");
                 await Assert.That(db.Sql("SELECT Id, Small, Single FROM MappingCheck").Single<MappingCheckWider>()).IsEqualTo(new MappingCheckWider(1, 12, 0.5));
                 await Assert.That(db.Sql("SELECT Id, Small FROM MappingCheck").Single<MappingCheckDecimal>()).IsEqualTo(new MappingCheckDecimal(1, 12));
+                await Assert.That(db.Sql("SELECT Id, Small FROM MappingCheck").Single<MappingCheckFlags>()).IsEqualTo(new MappingCheckFlags(true, MappingCheckSmallEnum.Twelve));
+                db.Execute("UPDATE MappingCheck SET Small = 300");
+                await Assert.That(() => db.Sql("SELECT Id, Small FROM MappingCheck").Single<MappingCheckFlags>()).ThrowsExactly<OverflowException>();
+                db.Execute("UPDATE MappingCheck SET Small = 12");
                 // Oracle reports float for a NUMBER(5,2), as for a BINARY_FLOAT, but a double must not get the float's rounding
                 if (_testHelper.Target is OracleDb)
                     await Assert.That(db.Sql("SELECT Id, Small, CAST(12.34 AS NUMBER(5,2)) AS Single FROM MappingCheck").Single<MappingCheckWider>().Single).IsEqualTo(12.34);

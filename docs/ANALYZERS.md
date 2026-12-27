@@ -53,6 +53,7 @@ public partial class Product(int id) // ADONET006: no constructor without parame
 | A record whose constructors have a parameter that is not one of its properties, by name and type; or with two such constructors with as many parameters | Make it a positional record, `record Product(int Id, string Name)`. |
 | A class without an accessible constructor without parameters | Add one, or make it a record. |
 | An abstract type | Mark the types that derive from it. |
+| A static class, or a type without a property that the mapper can set | Remove the attribute, or add a property with a setter. |
 | A generic type, or one inside a generic type | Use a type without type parameters. |
 | A private, protected or file-local type | Make it `public` or `internal`. |
 
