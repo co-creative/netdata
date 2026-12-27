@@ -173,6 +173,12 @@ public class CommandLineTests
     [Arguments("check", "Server=x;Password=TopSecret1")]
     [Arguments("describe", "--file", "Server=x;Password=TopSecret1")]
     [Arguments("describe", "SELECT 1", "Server=x;Password=TopSecret1")]
+    [Arguments("describe", "SELECT @a", "--parameter", "Server=x;Password=TopSecret1")]
+    [Arguments("describe", "SELECT @a", "--parameter", "a=Server=x;Password=TopSecret1")]
+    [Arguments("record", "Server=x;Password=TopSecret1", "SELECT 1 AS A")]
+    [Arguments("record", "Row", "SELECT 1 AS A", "--namespace", "Server=x;Password=TopSecret1")]
+    [Arguments("schema", "-pTopSecret1")]
+    [Arguments("schema", "-P", "Password=TopSecret1")]
     public async Task A_connection_string_passed_by_mistake_is_not_shown(params string[] args)
     {
         var result = await _netsql.RunAsync(args);

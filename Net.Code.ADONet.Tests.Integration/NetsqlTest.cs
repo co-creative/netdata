@@ -265,6 +265,28 @@ public class SqlServer(DatabaseFixture<SqlServerDb> fixture) : NetsqlTest<SqlSer
     protected override string InsertReturningId => "INSERT INTO ns_person (first_name, age) OUTPUT inserted.id VALUES ('x', 1)";
 
     [Test]
+    // a column, and an aggregate over no rows
+    [Arguments("SELECT last_name FROM ns_person", "last_name:yes")]
+    [Arguments("SELECT TOP (1) p.last_name AS name, id FROM ns_person p", "name:yes,id:no")]
+    [Arguments("SELECT SUM(age) AS n, MAX(id) m FROM ns_person", "n:yes,m:yes")]
+    [Arguments("SELECT last_name FROM ns_person UNION ALL SELECT last_name FROM ns_person", "last_name:yes")]
+    // never NULL, although SQL Server says it can be
+    [Arguments("SELECT COUNT(*) AS n, COUNT_BIG(*) b, c = COUNT(DISTINCT age) FROM ns_person", "n:no,b:no,c:no")]
+    [Arguments("SELECT *, COUNT(*) OVER () AS total, ROW_NUMBER() OVER (ORDER BY id) AS r FROM ns_address JOIN ns_person ON id = person_id", "person_id:no,kind:no,city:no,id:no,first_name:no,last_name:yes,age:no,double_age:yes,total:no,r:no")]
+    [Arguments("SELECT COALESCE(SUM(age), 0) AS n, COALESCE(MAX(last_name), 'x') AS s FROM ns_person", "n:no,s:no")]
+    [Arguments("DECLARE @x int = 1; SELECT COUNT(*) AS n FROM ns_person WHERE id = @x;", "n:no")]
+    [Arguments("WITH p AS (SELECT id FROM ns_person) SELECT COUNT(*) AS n FROM p", "n:no")]
+    [Arguments("SELECT COUNT(*) AS n FROM ns_person UNION ALL SELECT COUNT(*) FROM ns_address", "n:no")]
+    // not certain
+    [Arguments("SELECT CAST(id AS bigint) AS n, age + 1 AS a, LEN(first_name) AS l FROM ns_person", "n:?,a:?,l:?")]
+    [Arguments("SELECT age, SUM(id) AS n FROM ns_person GROUP BY age", "age:no,n:?")]
+    [Arguments("SELECT COALESCE(last_name, first_name) AS n, (SELECT COUNT(*) FROM ns_address) AS c FROM ns_person", "n:?,c:?")]
+    [Arguments("SELECT s.n FROM (SELECT COUNT(*) AS n FROM ns_person) s", "n:?")]
+    [Arguments("SELECT id FROM ns_person UNION ALL SELECT COUNT(*) FROM ns_person", "id:?")]
+    public async Task Nullability_of_an_expression_is_not_what_the_database_says(string sql, string expected)
+        => await Assert.That(Nullability(await DescribeAsync(sql))).IsEqualTo(expected);
+
+    [Test]
     public async Task A_repeated_parameter_gets_the_longest_length()
         => await Assert.That((await DescribeAsync("SELECT id FROM ns_person WHERE first_name = @n OR last_name = @n")).Parameters.Single().Type).IsEqualTo("nvarchar(50)");
 

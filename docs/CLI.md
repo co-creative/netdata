@@ -149,7 +149,7 @@ netsql check src/Shop/Shop.csproj
 Orders.cs(12): The database rejects the SQL: Invalid column name 'Surname'.
 Orders.cs(31): Order maps column 'Note', which the query does not return.
 Orders.cs(31): Column 'Total' can be NULL, but Order.Total is not nullable.
-Orders.cs(44): Column 'Quantity' is bigint, which does not fit Line.Quantity (int).
+Orders.cs(44): Column 'Quantity' is bigint (long), which does not fit Line.Quantity (int).
 
 24 SQL texts checked, 4 problems, 2 not checked
   not checked: Search.cs(18): The SQL is not constant.
@@ -160,7 +160,8 @@ It reads the project as the compiler does, asks the database about every constan
 
 SQL that cannot be checked is listed with the reason, and is not a problem. Limits to know:
 
-- A nullable column stays nullable for the database when the query filters it (`WHERE Total IS NOT NULL`). Use `COALESCE`, or a nullable property.
+- A nullable column stays nullable for the database when the query filters it (`WHERE Total IS NOT NULL`). Use `ISNULL` (SQL Server) or `COALESCE` with a constant (`COALESCE(Total, 0)`), or a nullable property.
+- An expression is reported only when it is certain that it can be `NULL`, such as a `SUM` without `GROUP BY`, which is `NULL` when there are no rows. `COUNT(*)` never is, and of most other expressions the database does not know it.
 - Types are compared by the default rules, also when the application sets `AllowNarrowingConversions` or `CheckColumnTypes` on its own `DbConfig`.
 - PostgreSQL reports a temporary table as a table that does not exist, so SQL that uses one is reported as rejected.
 

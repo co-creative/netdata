@@ -203,7 +203,13 @@ internal static class NetsqlCommandLine
         var unknown = parsed.UnmatchedTokens;
         if (unknown.Count > 0)
         {
-            var name = unknown[0].StartsWith('-') ? unknown[0].Split('=', ':')[0] : NetsqlException.Show(unknown[0]);
+            var name = unknown[0] switch
+            {
+                ['-', '-', ..] option => option.Split('=', ':')[0],
+                // sqlcmd and mysql take a password right after the letter: -pSecret
+                ['-', var letter, _, ..] => $"-{letter}...",
+                var other => NetsqlException.Show(other)
+            };
             yield return $"Unrecognized command or argument '{name}'.";
             if (name.StartsWith("--conn", StringComparison.OrdinalIgnoreCase))
                 yield return $"The connection string comes from the environment variable {ConnectionSettings.DefaultConnectionVariable}.";

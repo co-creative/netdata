@@ -124,6 +124,8 @@ text passed to `IDb.Sql`, and report with file and line:
 
 A column type that the library's check of the result rejects for the property SHALL be a problem. When the database cannot
 deduce the type of a parameter, the tool SHALL use the type of the C# value in the call chain, when that is known.
+SQL Server reports nearly every expression as nullable; the tool SHALL call an expression nullable only when that is certain,
+and `COUNT` and the ranking functions not null.
 It SHALL compare with a mapped type only for the call chains that the ADONET003 to ADONET005 analyzer analyses. SQL it
 cannot check (not constant, a temporary table that SQL Server reports as such, a parameter type that cannot be deduced)
 SHALL be counted and listed as not checked, with the reason, and SHALL NOT be a problem. Output SHALL be text, or JSON

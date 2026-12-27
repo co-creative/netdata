@@ -123,7 +123,7 @@ internal readonly struct SelectList
         return count;
     }
 
-    static IEnumerable<ImmutableArray<SqlToken>> Statements(ImmutableArray<SqlToken> tokens)
+    internal static IEnumerable<ImmutableArray<SqlToken>> Statements(ImmutableArray<SqlToken> tokens)
     {
         var statement = ImmutableArray.CreateBuilder<SqlToken>();
         foreach (var t in tokens)
@@ -141,11 +141,26 @@ internal readonly struct SelectList
         if (statement.Count > 0) yield return statement.ToImmutable();
     }
 
-    static bool HasInto(ImmutableArray<SqlToken> tokens) => tokens.Any(t => t.IsKeyword("INTO"));
+    internal static bool HasInto(ImmutableArray<SqlToken> tokens) => tokens.Any(t => t.IsKeyword("INTO"));
 
     static SelectList ParseSelect(ImmutableArray<SqlToken> tokens)
     {
-        var i = SkipModifiers(tokens, 1);
+        var items = Items(tokens, 0);
+        var columns = ImmutableArray.CreateBuilder<string>(items.Count);
+        foreach (var item in items)
+        {
+            if (IsStar(item)) return Fail(SelectListStatus.Star);
+            var name = NameOf(item);
+            if (name is null) return Fail(SelectListStatus.UnnamedItem);
+            columns.Add(name);
+        }
+        return new SelectList(SelectListStatus.Ok, columns.MoveToImmutable());
+    }
+
+    /// <summary>The tokens of each select item, with its alias, of the <c>SELECT</c> at <paramref name="select"/>.</summary>
+    internal static List<List<SqlToken>> Items(ImmutableArray<SqlToken> tokens, int select)
+    {
+        var i = SkipModifiers(tokens, select + 1);
 
         var items = new List<List<SqlToken>>();
         var current = new List<SqlToken>();
@@ -168,17 +183,11 @@ internal readonly struct SelectList
             current.Add(t);
         }
         items.Add(current);
-
-        var columns = ImmutableArray.CreateBuilder<string>(items.Count);
-        foreach (var item in items)
-        {
-            if (IsStar(item)) return Fail(SelectListStatus.Star);
-            var name = NameOf(item);
-            if (name is null) return Fail(SelectListStatus.UnnamedItem);
-            columns.Add(name);
-        }
-        return new SelectList(SelectListStatus.Ok, columns.MoveToImmutable());
+        return items;
     }
+
+    /// <summary>Whether the token is a set operator, or <c>ALL</c> or <c>DISTINCT</c> after one.</summary>
+    internal static bool IsSetOperator(SqlToken t) => t.Kind == SqlTokenKind.Identifier && SetOperators.Contains(t.Text);
 
     /// <summary>A top-level SELECT after the first one that does not follow UNION/INTERSECT/EXCEPT/MINUS [ALL|DISTINCT]:
     /// T-SQL statements written without <c>;</c>.</summary>
@@ -239,10 +248,10 @@ internal readonly struct SelectList
         return tokens.Length;
     }
 
-    static bool IsStar(List<SqlToken> item)
+    internal static bool IsStar(List<SqlToken> item)
         => item.Count > 0 && item[item.Count - 1].IsOperator("*") && (item.Count == 1 || item[item.Count - 2].IsOperator("."));
 
-    static string? NameOf(List<SqlToken> item)
+    internal static string? NameOf(List<SqlToken> item)
     {
         var n = item.Count;
         if (n == 0) return null;
@@ -280,7 +289,7 @@ internal readonly struct SelectList
         => t.Kind == SqlTokenKind.QuotedIdentifier || (t.Kind == SqlTokenKind.Identifier && !Keywords.Contains(t.Text));
 
     /// <summary><c>a.b.c</c>, where any part may be quoted; the parts after the first may be keywords (<c>t.left</c>).</summary>
-    static bool IsDottedName(List<SqlToken> item)
+    internal static bool IsDottedName(List<SqlToken> item)
     {
         if (item.Count % 2 == 0 || !IsName(item[0])) return false;
         for (var i = 1; i < item.Count; i += 2)

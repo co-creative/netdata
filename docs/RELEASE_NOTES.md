@@ -12,11 +12,14 @@ The playground can also open a selected SQLite file as a temporary local copy at
 
 - A column with a date or time that has no conversion to the type of the property, such as a `time` for a `DateTime`, fails with a `MappingException` before the first row. It threw `InvalidCastException` at the first row. SQLite is as before: its column types are not checked.
 - `ADONET008` also reports an array and the item itself as the key, and is silent for a hand-written `IMapToTable<T>`.
+- `netsql check` names the C# type of a column whose type does not fit.
 
 ### Fixed
 
+- `netsql` does not say that an expression can be `NULL` on SQL Server when that is not certain. SQL Server says so of nearly every expression, so `netsql check` reported `COUNT(*)`, `COALESCE(SUM(Total), 0)` and `CAST(Id AS bigint)`. `netsql record` makes the property for a `COUNT(*)` not nullable.
 - A generated mapper reads text into a `DateTime` and a `Guid`, and 16 bytes into a `Guid`, also on SQL Server. It threw `InvalidCastException`.
 - Text that is not a date, time or `Guid` gives an error that names the column.
+- `netsql` does not repeat a connection string that is passed as a parameter type, a record name or a namespace, or a password in `-pPassword`.
 
 ## 8.0.0-preview.9
 

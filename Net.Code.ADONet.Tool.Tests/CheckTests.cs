@@ -77,7 +77,7 @@ public class CheckTests
         var result = await _netsql.RunAsync("check");
         await Assert.That(result.Err).IsEqualTo("");
         await Assert.That(result.Out).IsEqualTo("""
-            Code.cs(6): Column 'Id' is bigint, which does not fit Person.Id (int).
+            Code.cs(6): Column 'Id' is bigint (long), which does not fit Person.Id (int).
             Code.cs(6): Column 'Name' is int, which does not fit Person.Name (string).
 
             1 SQL text checked, 2 problems, 1 not checked

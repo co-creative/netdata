@@ -21,7 +21,7 @@ internal static partial class DescribeCommand
         foreach (var pair in pairs)
         {
             var match = Pair().Match(pair);
-            if (!match.Success) throw new NetsqlException($"'{pair}' is not a parameter type; write name=type, such as id=int or name=nvarchar(50).");
+            if (!match.Success) throw new NetsqlException($"'{NetsqlException.Show(pair)}' is not a parameter type; write name=type, such as id=int or name=nvarchar(50).");
             result[match.Groups["name"].Value] = match.Groups["type"].Value;
         }
         return result;

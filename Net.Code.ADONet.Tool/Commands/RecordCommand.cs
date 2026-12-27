@@ -20,8 +20,8 @@ internal static class RecordCommand
 
     public static async Task<string> RunAsync(IDatabase database, string name, string? @namespace, string sql, IReadOnlyDictionary<string, string> parameterTypes, CancellationToken cancellationToken)
     {
-        if (!IsIdentifier(name)) throw new NetsqlException($"'{name}' is not a valid name for a record.");
-        if (@namespace is not null && !@namespace.Split('.').All(IsIdentifier)) throw new NetsqlException($"'{@namespace}' is not a valid namespace.");
+        if (!IsIdentifier(name)) throw new NetsqlException($"'{NetsqlException.Show(name)}' is not a valid name for a record.");
+        if (@namespace is not null && !@namespace.Split('.').All(IsIdentifier)) throw new NetsqlException($"'{NetsqlException.Show(@namespace)}' is not a valid namespace.");
         var query = await DescribeCommand.RunAsync(database, sql, parameterTypes, cancellationToken);
         return Write(name, @namespace, query.Columns);
     }

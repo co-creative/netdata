@@ -80,8 +80,8 @@ internal static class CheckCommand
                     if (column.Nullable is true && property.RejectsNull)
                         problems.Add(Message(NullableColumn, $"Column '{column.Name}' can be NULL, but {type.Name}.{property.Name} is not nullable."));
                     if (ClrTypes.Find(column.CSharpType) is { } from && property.Type is { } to
-                        && (!MappingValidation.IsCompatible(from, to) || MappingValidation.IsNarrowing(from, to)))
-                        problems.Add(Message(ColumnType, $"Column '{column.Name}' is {column.Type}, which does not fit {type.Name}.{property.Name} ({property.TypeName})."));
+                        && (!MappingValidation.IsCompatible(from, to) || MappingValidation.IsNarrowing(from, to) || !MappingValidation.IsReadableDate(from, to)))
+                        problems.Add(Message(ColumnType, $"Column '{column.Name}' is {column.Type}{(column.Type == column.CSharpType ? "" : $" ({column.CSharpType})")}, which does not fit {type.Name}.{property.Name} ({property.TypeName})."));
                 }
             }
         }

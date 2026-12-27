@@ -122,7 +122,7 @@ internal sealed partial class SqlServerDatabase(ConnectionSettings settings) : I
         try
         {
             var columns = await FirstResultSetAsync(connection, sql, types, cancellationToken);
-            return new QueryDescription(InOrder(sql, types, found), columns);
+            return new QueryDescription(InOrder(sql, types, found), SqlServerNullability.Correct(SqlText.Parse(sql), columns));
         }
         catch (SqlException e)
         {
