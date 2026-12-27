@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Net.Code.ADONet.Tool</RootNamespace>
+    <AssemblyName>netsql</AssemblyName>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>netsql</ToolCommandName>
+    <!-- Run on a newer .NET too: a machine with only .NET 11 has no net10.0 runtime. -->
+    <RollForward>Major</RollForward>
+    <PackageId>Net.Code.ADONet.Tool</PackageId>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Title>netsql</Title>
+    <Description>The netsql command: the facts of a SQL Server or PostgreSQL database that SQL in C# code depends on. Write the schema as JSON, describe the parameters and result columns of a query, write the record that reads it, and check the constant SQL of a project that uses Net.Code.ADONet. netsql mcp runs the same operations for AI agents (Model Context Protocol). It never runs the SQL it is given.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://co-creative.github.io/netdata/CLI.html</PackageProjectUrl>
+    <!-- There is no earlier version on nuget.org, and a tool has no public API to compare. -->
+    <DisablePackageBaselineValidation>true</DisablePackageBaselineValidation>
+    <PackageTags>ado.net;sql;sqlserver;postgresql;cli;dotnet-tool;mcp</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Net.Code.ADONet.Tool.Tests" />
+    <InternalsVisibleTo Include="Net.Code.ADONet.Tests.Integration" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Net.Code.ADONet\Net.Code.ADONet.csproj" />
+    <ProjectReference Include="..\Net.Code.ADONet.SourceGenerators\Net.Code.ADONet.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The analyzer's reading of SQL, call chains and mapped types. Linked: the generator assembly is built against an
+         older Roslyn on purpose, and this tool needs the latest to understand current C#. -->
+    <Compile Include="..\Net.Code.ADONet.SourceGenerators\Sql\*.cs" LinkBase="Shared" Exclude="..\Net.Code.ADONet.SourceGenerators\Sql\SqlLiteralAnalyzer.cs;..\Net.Code.ADONet.SourceGenerators\Sql\InternalsVisibleTo.cs" />
+    <Compile Include="..\Net.Code.ADONet.SourceGenerators\ColumnNames.cs;..\Net.Code.ADONet.SourceGenerators\SourceGenerationHelper.cs;..\Net.Code.ADONet.SourceGenerators\SourceBuilder.cs;..\Net.Code.ADONet.SourceGenerators\Models.cs" LinkBase="Shared" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.13.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="ModelContextProtocol" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+</Project>

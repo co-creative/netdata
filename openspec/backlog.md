@@ -9,13 +9,14 @@ it is picked up. Remove an entry when its change is created.
 `command-recording` in one release. These came up in the same discussion and wait until after 8.0.
 
 - **SQL checked offline against a schema snapshot.** The analyzer checks constant SQL against the checked-in file that
-  `netsql schema` writes (change `database-tool`): tables, columns, types, nullability. This means resolving SQL
+  `netsql schema` writes: tables, columns, types, nullability. This means resolving SQL
   ourselves, so wait until `netsql check`, which asks the database, turns out not to be enough. `netsql check` could also
   report query plans (full scans).
+- **`netsql` for SQLite, MySQL and Oracle**, now that SQL Server and PostgreSQL have proven the design.
 - **`netsql query` and `netsql console`.** Run SQL from the command line, for people only, never over MCP. Rebuild them
-  from `jhgbrt/SqlConsole` after `database-tool`: the `GO` splitter and its tests, the console, and table and CSV output.
+  from `jhgbrt/SqlConsole`: the `GO` splitter and its tests, the console, and table and CSV output.
   Do not copy its retry, which runs the whole input again after an error and can repeat an `INSERT`. Connection strings
-  come from the environment, as in `database-tool`. Then deprecate `Net.Code.SqlConsole` on nuget.org and archive its
+  come from the environment, as for the other commands. Then deprecate `Net.Code.SqlConsole` on nuget.org and archive its
   repository.
 - **CRUD helpers on generated metadata.** Generate table, key and column metadata for `[MapFromDataRecord]` types
   (building on `IMapFromDataRecord<T>.Columns` from `strict-mapping-errors`) so that `Insert`, `Update`, `Delete`,

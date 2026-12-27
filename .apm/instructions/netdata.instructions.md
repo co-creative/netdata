@@ -15,6 +15,10 @@ project is still called yadal, and so are the Claude Code plugin and skill).
   other reflection-based helpers). It ships the source generator (`Net.Code.ADONet.SourceGenerators`,
   `netstandard2.0`) in `analyzers/dotnet/cs`: `[MapFromDataRecord]` mappers, the `IMapFromDataRecord<T>`
   implementation the generic read methods require, and the ADONET001 to ADONET007 diagnostics.
+- Tool: `Net.Code.ADONet.Tool` (command `netsql`, also an MCP server; SQL Server and PostgreSQL). It never executes SQL it
+  is given, and never shows the connection string. It links the analyzer's source files (`Sql/`, `ColumnNames.cs`,
+  `SourceGenerationHelper.cs`) and compiles them against the latest Roslyn; the generator stays on an older one. Tests:
+  `Net.Code.ADONet.Tool.Tests` (a fake database) and `NetsqlTest` in the integration tests.
 - Tests (TUnit): `Net.Code.ADONet.Tests.Unit` and `Net.Code.ADONet.SourceGenerators.Tests` (Verify snapshots), run by
   CI. `DocumentationSnippetTests` compiles every ```` ```csharp ```` block in `docs/` and checks the stated output;
   mark deliberate excerpts ```` ```csharp fragment ````.

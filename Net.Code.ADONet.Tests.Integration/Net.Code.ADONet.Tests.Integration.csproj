@@ -20,5 +20,6 @@
     <PackageReference Include="Validation" />
     <ProjectReference Include="..\Net.Code.ADONet.SourceGenerators\Net.Code.ADONet.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Net.Code.ADONet\Net.Code.ADONet.csproj" />
+    <ProjectReference Include="..\Net.Code.ADONet.Tool\Net.Code.ADONet.Tool.csproj" />
   </ItemGroup>
 </Project>

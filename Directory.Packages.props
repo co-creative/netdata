@@ -49,4 +49,10 @@
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.1" />
   </ItemGroup>
+  <ItemGroup Label="netsql: the latest Roslyn, unlike the source generator">
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.13.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.13.0" />
+    <PackageVersion Include="ModelContextProtocol" Version="2.5.0" />
+    <PackageVersion Include="System.CommandLine" Version="3.0.1" />
+  </ItemGroup>
 </Project>

@@ -1,0 +1,39 @@
+using System.Text.Json.Serialization;
+
+namespace Net.Code.ADONet.Tool.Database;
+
+/// <summary>What the commands ask a database. An implementation never executes SQL it is given.</summary>
+internal interface IDatabase
+{
+    /// <summary>All tables and views, except the database's own.</summary>
+    Task<IReadOnlyList<TableInfo>> GetTablesAsync(CancellationToken cancellationToken);
+
+    /// <summary>The parameters and the columns of the first result set of <paramref name="sql"/>.</summary>
+    /// <param name="sql">The SQL; it is analysed, not executed.</param>
+    /// <param name="parameterTypes">Database types the user supplies, by parameter name without prefix.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <exception cref="SqlRejectedException">The SQL is not valid.</exception>
+    /// <exception cref="SqlNotAnalyzedException">The database cannot tell.</exception>
+    Task<QueryDescription> DescribeAsync(string sql, IReadOnlyDictionary<string, string> parameterTypes, CancellationToken cancellationToken);
+}
+
+/// <summary>A table or view. <paramref name="Kind"/> is <c>table</c> or <c>view</c>.</summary>
+internal sealed record TableInfo(string Schema, string Name, string Kind, IReadOnlyList<ColumnInfo> Columns, IReadOnlyList<string> PrimaryKey, IReadOnlyList<ForeignKey> ForeignKeys);
+
+/// <summary>A column; <paramref name="Nullable"/> is null when the database does not know it (a view column of PostgreSQL).</summary>
+internal sealed record ColumnInfo(string Name, string Type, bool? Nullable, bool Generated);
+
+/// <summary>A foreign key; <paramref name="References"/> is <c>schema.table</c>.</summary>
+internal sealed record ForeignKey(IReadOnlyList<string> Columns, string References, IReadOnlyList<string> ReferencedColumns);
+
+/// <summary>What a query takes and returns.</summary>
+internal sealed record QueryDescription(IReadOnlyList<QueryParameter> Parameters, IReadOnlyList<QueryColumn> Columns);
+
+/// <summary>A parameter: its name without prefix, and its database type.</summary>
+internal sealed record QueryParameter(string Name, string Type);
+
+/// <summary>
+/// A result column. <paramref name="CSharpType"/> is null when a generated mapper cannot read the type;
+/// <paramref name="Nullable"/> is null when the database does not guarantee either answer.
+/// </summary>
+internal sealed record QueryColumn(string Name, string Type, [property: JsonPropertyName("csharpType")] string? CSharpType, bool? Nullable);

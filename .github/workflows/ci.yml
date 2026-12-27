@@ -37,6 +37,8 @@ jobs:
         run: dotnet test Net.Code.ADONet.Tests.Unit -c Release --no-build
       - name: Test (Net.Code.ADONet.SourceGenerators.Tests)
         run: dotnet test Net.Code.ADONet.SourceGenerators.Tests -c Release --no-build
+      - name: Test (Net.Code.ADONet.Tool.Tests)
+        run: dotnet test Net.Code.ADONet.Tool.Tests -c Release --no-build
       - name: Repository checks (tools/ci-extra.sh)
         if: hashFiles('tools/ci-extra.sh') != ''
         run: bash tools/ci-extra.sh

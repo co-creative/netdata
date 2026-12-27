@@ -2,9 +2,9 @@
   "repository": "co-creative/netdata",
   "defaultBranch": "master",
   "solution": "Net.Code.ADONet.sln",
-  "packages": ["Net.Code.ADONet"],
+  "packages": ["Net.Code.ADONet", "Net.Code.ADONet.Tool"],
   "versionProject": "Net.Code.ADONet/Net.Code.ADONet.csproj",
-  "tests": ["Net.Code.ADONet.Tests.Unit", "Net.Code.ADONet.SourceGenerators.Tests"],
+  "tests": ["Net.Code.ADONet.Tests.Unit", "Net.Code.ADONet.SourceGenerators.Tests", "Net.Code.ADONet.Tool.Tests"],
   "site": {
     "host": "Net.Code.ADONet.Site/Net.Code.ADONet.Site.csproj",
     "playground": "Net.Code.ADONet.Playground/Net.Code.ADONet.Playground.csproj",

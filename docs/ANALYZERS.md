@@ -119,6 +119,8 @@ db.Sql("SELECT Id, Name, Price FROM Product") // ADONET007: reads 2 result sets,
 
 At run time this throws `InvalidOperationException`. Fix: add the missing `SELECT`, or read fewer result sets. ADONET007 runs when the SQL consists of `SELECT` statements (which may start with `WITH`) separated by `;`.
 
+The analyzer does not know your database. [`netsql check`](CLI.md#check) compares the same SQL with the real schema.
+
 ## Suppressing a warning
 
 Suppress one occurrence with `#pragma`:

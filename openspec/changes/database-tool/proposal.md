@@ -22,7 +22,7 @@ server.
   output.
 - `kit.json` lists the second package, so `kit release` publishes both with the same version.
 
-This is a minor release after 8.0.0 (8.1.0). Implementation starts once 8.0.0 is published; 8.0.0 does not wait for it.
+It ships in 8.0.0 (decided on 2026-12-27; first planned as 8.1.0), with an 8.0.0 preview first.
 
 ## Capabilities
 

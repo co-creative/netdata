@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Net.Code.ADONet.Tool\Net.Code.ADONet.Tool.csproj" />
+    <ProjectReference Include="..\Net.Code.ADONet\Net.Code.ADONet.csproj" />
+    <!-- to run the generator and the analyzer on the records that netsql writes -->
+    <ProjectReference Include="..\Net.Code.ADONet.SourceGenerators\Net.Code.ADONet.SourceGenerators.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.13.0" />
+    <PackageReference Include="TUnit" />
+  </ItemGroup>
+</Project>

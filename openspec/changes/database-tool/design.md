@@ -31,6 +31,9 @@ read-only transaction that is rolled back, in case a later Npgsql version behave
 *Alternative:* run the query in a transaction and roll back. Rejected: triggers, sequences, `COMMIT` inside the text and
 locks all have effects.
 
+The describe procedures of SQL Server and Npgsql's schema-only execution were tried on both databases before the
+implementation: `SELECT 1; COMMIT; DROP TABLE Person` leaves the table in place on both.
+
 *Alternative:* a deny list of keywords. Rejected: it can be bypassed, and it blocks `INSERT … RETURNING`, which is worth
 describing.
 
@@ -46,7 +49,7 @@ uses the type if all occurrences agree. If they differ only in length it takes t
 - SQL Server reports nullability for the query itself: used as is.
 - Npgsql reports the nullability of the base table's column (`attnotnull`), so a `NOT NULL` column behind a `LEFT JOIN`
   looks not nullable. For PostgreSQL the answer is `false` only for a `NOT NULL` column of a table when the SQL contains
-  no outer join and no `GROUPING SETS`, `ROLLUP` or `CUBE`; `true` for a nullable table column; and unknown for the rest
+  no outer join, no `GROUPING SETS`, `ROLLUP` or `CUBE`, and no `OLD` or `NEW` row of a `RETURNING` list; `true` for a nullable table column; and unknown for the rest
   (expressions, view columns).
 
 `record` treats unknown as nullable, which always reads correctly; `check` reports only `true`, so it raises no false
@@ -68,7 +71,9 @@ links the needed source files (`Sql/`, `ColumnNames.cs`) rather than referencing
 against an older Roslyn on purpose. The tool project overrides the Roslyn version with the latest, so it understands
 current C#.
 
-Evaluating a project runs its build logic, with the connection string in the environment. That is why the MCP server only
+Evaluating a project runs its build logic. The tool removes the connection string from its own environment before it
+starts that, so build logic does not inherit it; an MCP client that sets the variable for more than this server can
+still expose it. That is why the MCP server only
 offers `db_check` for a project the user named at start. An agent that can edit that project can still change its build
 files, as it can for `dotnet build`; the docs say so.
 
@@ -104,9 +109,9 @@ for running SQL, which is a later change (`openspec/backlog.md`).
 - [First release of a new package ID: package validation would look for a previous version that does not exist] → The tool
   project turns the baseline off; a rehearsal pack comes before the release. The nuget.org trusted publishing policy must
   cover the new ID.
-- [Work lands on `master` while 8.0.0 is unreleased] → Implementation starts after 8.0.0 is published.
+- [The tool delays 8.0.0] → The library does not depend on it, so 8.0.0 can still ship without it.
 
 ## Migration Plan
 
-Additive; nothing to migrate. Release as 8.1.0 when the user asks for it. If the tool is faulty, unlist its package; the
+Additive; nothing to migrate. Released with 8.0.0, after a preview. If the tool is faulty, unlist its package; the
 library is unaffected.

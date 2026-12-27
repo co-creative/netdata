@@ -1,7 +1,7 @@
 # Managed by co-creative/library-kit (kit sync): change the template there, not this file.
 name: Release
 
-# Publishes Net.Code.ADONet to nuget.org when `kit release` pushes a version tag such as v1.2.3
+# Publishes Net.Code.ADONet and Net.Code.ADONet.Tool to nuget.org when `kit release` pushes a version tag such as v1.2.3
 # (RELEASING.md). Authentication uses nuget.org trusted publishing: the job exchanges its GitHub OIDC token for a
 # short-lived API key, so the repository stores no NuGet API key. The policy on nuget.org names owner co-creative,
 # repository netdata, workflow file release.yml and environment release.
@@ -43,6 +43,8 @@ jobs:
         run: dotnet test Net.Code.ADONet.Tests.Unit -c Release --no-build
       - name: Test (Net.Code.ADONet.SourceGenerators.Tests)
         run: dotnet test Net.Code.ADONet.SourceGenerators.Tests -c Release --no-build
+      - name: Test (Net.Code.ADONet.Tool.Tests)
+        run: dotnet test Net.Code.ADONet.Tool.Tests -c Release --no-build
       - name: Repository checks (tools/ci-extra.sh)
         if: hashFiles('tools/ci-extra.sh') != ''
         run: bash tools/ci-extra.sh
@@ -62,7 +64,7 @@ jobs:
       # stopped part-way.
       - name: Push
         run: |
-          for package in Net.Code.ADONet; do
+          for package in Net.Code.ADONet Net.Code.ADONet.Tool; do
             dotnet nuget push "artifacts/$package.${GITHUB_REF_NAME#v}.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
           done
       # The site shows the latest version on nuget.org: deploy it again once nuget.org serves this one. A new version

@@ -29,6 +29,8 @@ namespace Net.Code.ADONet.Tests.Integration.Databases
         {
             var databaseName = Configuration.GetConnectionStringProperty(Name, "Database");
 
+            // idle pooled connections of an earlier test class would block the drop
+            NpgsqlConnection.ClearAllPools();
             yield return $"DROP DATABASE IF EXISTS {databaseName};";
             yield return $"CREATE DATABASE {databaseName};";
         }

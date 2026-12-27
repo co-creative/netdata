@@ -76,6 +76,9 @@ namespace IntegrationTests
         public IDb CreateDb(ILogger logger)
         => CreateDb(logger, Target.Name);
 
+        /// <summary>The connection string of the target; only when it is available.</summary>
+        public string ConnectionString => connectionStrings![Target.Name];
+
         IReadOnlyDictionary<string, string>? connectionStrings;
         private IDb CreateDb(ILogger logger, string name)
         {

@@ -1,0 +1,170 @@
+# The netsql command
+
+`netsql` is a .NET tool that asks your database what your SQL needs to know: which columns a table has, what type a parameter must be, which result columns can be `NULL`. It writes the record that reads a query, and checks the SQL in a project against the real schema. It works with SQL Server and PostgreSQL.
+
+It never runs the SQL you give it. The database only analyses the text; see [What it does with your SQL](#what-it-does-with-your-sql).
+
+## Install
+
+You need the .NET 10 SDK or runtime, or a newer one.
+
+```sh
+dotnet tool install -g Net.Code.ADONet.Tool --version {{version}}
+netsql --help
+```
+
+To install it for one repository, use a tool manifest: `dotnet new tool-manifest` once, then `dotnet tool install Net.Code.ADONet.Tool --version {{version}}`, and run it as `dotnet netsql`. The tool has the same version as the Net.Code.ADONet package.
+
+## Connect
+
+The connection string comes from an environment variable, never from an argument: arguments end up in the shell history and in process lists.
+
+| What | Where |
+|---|---|
+| Connection string | `NETSQL_CONNECTION`, or the variable that `--connection-env <name>` names |
+| Provider | `--provider sqlserver` or `--provider postgresql`, or else the variable `NETSQL_PROVIDER` |
+
+```sh
+export NETSQL_PROVIDER=postgresql
+export NETSQL_CONNECTION="Host=localhost;Database=shop;Username=reader;Password=..."
+netsql schema
+```
+
+In PowerShell: `$env:NETSQL_CONNECTION = "..."`. The password, the user and the server name are removed from error messages.
+
+Use a login that can only read. The tool needs no more than that, except on SQL Server, which describes an `INSERT`, `UPDATE` or `DELETE` only for a login that may run it.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| [`netsql schema`](#schema) | Writes the tables, views, columns and keys as JSON. |
+| [`netsql describe`](#describe) | Shows the parameters and result columns of a query. |
+| [`netsql record`](#record) | Writes the `[MapFromDataRecord]` record that reads a query. |
+| [`netsql check`](#check) | Checks every constant `db.Sql("...")` in a C# project. |
+| [`netsql mcp`](MCP.md) | Runs an MCP server for agents with the same operations. |
+
+`describe` and `record` take the SQL as an argument, from a file with `--file <path>`, or from standard input. SQL that starts with `--` looks like an option: put it in a file or on standard input.
+
+## schema
+
+```sh
+netsql schema --table "Order*" --output schema.json
+```
+
+`--table` limits the result to matching tables and views; repeat it for more. The pattern is a `name` or `schema.name`, with `*` as wildcard, and ignores case. Without `--output` the JSON goes to standard output:
+
+```json
+{
+  "netsql-schema": 1,
+  "tables": [
+    {
+      "schema": "dbo",
+      "name": "OrderLine",
+      "kind": "table",
+      "columns": [
+        { "name": "Id", "type": "int", "nullable": false, "generated": true },
+        { "name": "OrderId", "type": "int", "nullable": false, "generated": false },
+        { "name": "Note", "type": "nvarchar(100)", "nullable": true, "generated": false }
+      ],
+      "primaryKey": ["Id"],
+      "foreignKeys": [
+        { "columns": ["OrderId"], "references": "dbo.Orders", "referencedColumns": ["Id"] }
+      ]
+    }
+  ]
+}
+```
+
+`generated` is `true` for a value the database makes itself: an identity, a sequence, a computed column or a `rowversion`. `nullable` is `null` for a view column of PostgreSQL, which does not know it. The document has no server name, database name or time, and its order is fixed, so you can check it in: it changes only when the schema does.
+
+## describe
+
+```sh
+netsql describe "SELECT o.Id, o.Note, c.Name FROM Orders o LEFT JOIN Customer c ON c.Id = o.CustomerId WHERE o.Total >= @total"
+```
+
+```text
+parameters
+  total  decimal(9,2)
+columns
+  Id    int            int     not null
+  Note  nvarchar(100)  string  null
+  Name  nvarchar(50)   string  null
+```
+
+A column has its name, database type, C# type, and whether it can be `NULL`: `not null` only when the database guarantees it for this query, `null` when it can be, and `null unknown` otherwise. PostgreSQL knows it only for a column that comes straight from a table; for an expression, a view, or `NOT NULL` columns in a query with an outer join, the answer is unknown. `--json` writes the same as JSON.
+
+When the database cannot deduce the type of a parameter, supply it: `--parameter total=decimal(9,2)`, repeated for more.
+
+## record
+
+```sh
+netsql record Product --namespace Shop "SELECT id, unit_price FROM product"
+```
+
+```csharp fragment
+using Net.Code.ADONet;
+
+namespace Shop;
+
+[MapFromDataRecord(ColumnNamingConvention = NamingConvention.lowercase)]
+public partial record Product(int Id, decimal? UnitPrice);
+```
+
+A property is nullable unless the column is `not null` for certain; remove the `?` where you know better. When one [naming convention](SOURCE_GENERATOR.md#column-names) covers every column the record uses it; otherwise a property whose name differs from its column gets `[Column]`. A column without a name needs an alias in the SQL, and a type that a [generated mapper cannot read](SOURCE_GENERATOR.md#supported-property-types), such as `geography`, needs a conversion.
+
+## check
+
+```sh
+dotnet restore
+netsql check src/Shop/Shop.csproj
+```
+
+```text
+Orders.cs(12): The database rejects the SQL: Invalid column name 'Surname'.
+Orders.cs(31): Order maps column 'Note', which the query does not return.
+Orders.cs(31): Column 'Total' can be NULL, but Order.Total is not nullable.
+
+24 SQL texts checked, 3 problems, 2 not checked
+  not checked: Search.cs(18): The SQL is not constant.
+  not checked: Import.cs(40): The SQL uses a temporary table: Invalid object name '#rows'.
+```
+
+It reads the project as the compiler does, asks the database about every constant SQL text passed to `db.Sql`, and compares the first result set with the type the call reads into, also for `SELECT *`. The [analyzer](ANALYZERS.md) finds a mismatch between SQL and C# while you type; `netsql check` finds one between SQL and the database.
+
+SQL that cannot be checked is listed with the reason, and is not a problem. Two limits to know:
+
+- A nullable column stays nullable for the database when the query filters it (`WHERE Total IS NOT NULL`). Use `COALESCE`, or a nullable property.
+- PostgreSQL reports a temporary table as a table that does not exist, so SQL that uses one is reported as rejected.
+
+The project must be restored and must compile. `check` evaluates the project's build files, as `dotnet build` does, so run it only on code you trust. The connection string is removed from the environment first.
+
+In CI, run it against a database that has your migrations applied:
+
+```yaml
+- run: dotnet restore
+- run: dotnet netsql check src/Shop
+  env:
+    NETSQL_PROVIDER: sqlserver
+    NETSQL_CONNECTION: ${{ secrets.READER_CONNECTION }}
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | The command did its work; `check` found no problems. |
+| 1 | `check` found problems. |
+| 2 | The command could not do its work: a usage error, no connection, invalid SQL for `describe` or `record`, or a project that does not load. |
+
+Results go to standard output. With exit code 2 there is one line on standard error and nothing on standard output.
+
+## What it does with your SQL
+
+| Database | How the SQL is analysed |
+|---|---|
+| SQL Server | `sp_describe_undeclared_parameters` and `sp_describe_first_result_set`, which take the SQL as a string and only analyse it. |
+| PostgreSQL | The statement is prepared and described, never bound or executed, in a read-only transaction that is rolled back. |
+
+So `netsql describe "DROP TABLE Orders"` leaves the table alone. The only queries the tool runs are its own, on the system catalog.

@@ -72,6 +72,16 @@ Try it without installing anything: the [playground](https://co-creative.github.
 source generator and the analyzers and runs it against SQLite, all in the browser. Each runnable example in the
 documentation has a "Try it" link that opens it there.
 
+## Ask your database
+
+The `netsql` tool shows the schema of a SQL Server or PostgreSQL database, describes a query, writes the record that
+reads it, and checks the SQL in a project against the database. It never runs the SQL you give it, and it is also an MCP
+server for coding agents. See [The netsql command](https://co-creative.github.io/netdata/CLI.html).
+
+```sh
+dotnet tool install -g Net.Code.ADONet.Tool
+```
+
 ## For coding agents
 
 The [agent guide](https://co-creative.github.io/netdata/FOR_AGENTS.html) gives the call for each task, the rules and the fix

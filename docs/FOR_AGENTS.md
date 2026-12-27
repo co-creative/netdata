@@ -136,6 +136,19 @@ At run time:
 | `InvalidOperationException`: "The command returned 1 result set(s), but 2 are read" | A `SELECT` is missing from the SQL. | Add it. |
 | `InvalidOperationException` from `StartRecording()` | A recording is already active on this `Db`. | Dispose the first recording. |
 
+## Ask the database
+
+When the `netsql` tool or its MCP server is available, and the database is SQL Server or PostgreSQL, use it instead of guessing names, types and nullability. It never runs the SQL.
+
+| Question | Command | MCP tool |
+|---|---|---|
+| Which tables and columns are there? | `netsql schema --table "Order*"` | `db_schema` |
+| Is this SQL valid, and what does it take and return? | `netsql describe "SELECT ..."` | `db_describe` |
+| Which record reads this query? | `netsql record Order "SELECT ..."` | `db_record` |
+| Does the SQL in the project fit the database? | `netsql check` | `db_check` |
+
+The user sets the connection in an environment variable (`NETSQL_CONNECTION`, `NETSQL_PROVIDER`). Do not ask for a connection string, and do not write one in a file. See [The netsql command](CLI.md) and [MCP server](MCP.md).
+
 ## Databases
 
 | Database | What to do |

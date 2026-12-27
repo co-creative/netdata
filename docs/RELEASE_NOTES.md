@@ -14,6 +14,7 @@ The playground can also open a selected SQLite file as a temporary local copy at
 
 ### Added
 
+- **The [`netsql`](CLI.md) command**, in the new package `Net.Code.ADONet.Tool`, for SQL Server and PostgreSQL. It writes the schema as JSON, describes the parameters and result columns of a query, writes the record that reads it, and checks the SQL of a project against the database. It never runs the SQL it is given. `netsql mcp` gives [the same to coding agents](MCP.md).
 - Warning [`ADONET007`](ANALYZERS.md#adonet007-too-few-result-sets): `AsMultiResultSet` reads more result sets than the SQL has `SELECT` statements.
 
 ### Fixed
