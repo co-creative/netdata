@@ -160,7 +160,7 @@ namespace Net.Code.ADONet.Tests.Unit
             Console.WriteLine($"GetSchemaTable()");
             var q = from x in Properties.Select((p, i) => new { p, i })
                     let p = x.p
-                    let nullable = p.PropertyType.IsNullableType()
+                    let nullable = Nullable.GetUnderlyingType(p.PropertyType) is not null
                     let dataType = nullable ? p.PropertyType.GetGenericArguments()[0] : p.PropertyType
                     let size = dataType.IsValueType ? Utils.SizeOf(dataType) : 4000
                     select new

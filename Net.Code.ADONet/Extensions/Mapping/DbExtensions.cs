@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 
 namespace Net.Code.ADONet;
@@ -16,165 +15,117 @@ public static class DbExtensions
         /// <summary>
         /// Insert a list of items. When the provider supports it, the statements are sent in batches.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public void Insert<T>(IEnumerable<T> items) => db.Insert(items, null);
+        public void Insert<T>(IEnumerable<T> items) where T : IMapToTable<T> => db.Insert(items, null);
         /// <summary>
         /// Insert a list of items in the given transaction (on the Db's connection), or without one when it is null.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public void Insert<T>(IEnumerable<T> items, DbTransaction? transaction) => Do(db, QueryFactory<T>.INSERT(db.MappingConvention), QueryFactory<T>.InsertParameters(items), transaction);
+        public void Insert<T>(IEnumerable<T> items, DbTransaction? transaction) where T : IMapToTable<T> => Do(db, QueryFactory<T>.INSERT(db.MappingConvention), QueryFactory<T>.InsertParameters(items), transaction);
         /// <summary>
         /// Insert a list of items. When the provider supports it, the statements are sent in batches.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public ValueTask InsertAsync<T>(IEnumerable<T> items, CancellationToken cancellationToken = default) => db.InsertAsync(items, null, cancellationToken);
+        public ValueTask InsertAsync<T>(IEnumerable<T> items, CancellationToken cancellationToken = default) where T : IMapToTable<T> => db.InsertAsync(items, null, cancellationToken);
         /// <summary>
         /// Insert a list of items in the given transaction (on the Db's connection), or without one when it is null.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public async ValueTask InsertAsync<T>(IEnumerable<T> items, DbTransaction? transaction, CancellationToken cancellationToken = default) => await DoAsync(db, QueryFactory<T>.INSERT(db.MappingConvention), QueryFactory<T>.InsertParameters(items), transaction, cancellationToken).ConfigureAwait(false);
+        public async ValueTask InsertAsync<T>(IEnumerable<T> items, DbTransaction? transaction, CancellationToken cancellationToken = default) where T : IMapToTable<T> => await DoAsync(db, QueryFactory<T>.INSERT(db.MappingConvention), QueryFactory<T>.InsertParameters(items), transaction, cancellationToken).ConfigureAwait(false);
         /// <summary>
         /// Update a list of items. When the provider supports it, the statements are sent in batches.
         /// </summary>
         /// <returns>The number of rows updated, as the provider counts them; -1 when it does not report a count.</returns>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public int Update<T>(IEnumerable<T> items) => db.Update(items, null);
+        public int Update<T>(IEnumerable<T> items) where T : IMapToTable<T> => db.Update(items, null);
         /// <summary>
         /// Update a list of items in the given transaction (on the Db's connection), or without one when it is null.
         /// </summary>
         /// <returns>The number of rows updated, as the provider counts them; -1 when it does not report a count.</returns>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public int Update<T>(IEnumerable<T> items, DbTransaction? transaction) => Do(db, QueryFactory<T>.UPDATE(db.MappingConvention), QueryFactory<T>.UpdateParameters(items), transaction);
+        public int Update<T>(IEnumerable<T> items, DbTransaction? transaction) where T : IMapToTable<T> => Do(db, QueryFactory<T>.UPDATE(db.MappingConvention), QueryFactory<T>.UpdateParameters(items), transaction);
         /// <summary>
         /// Update a list of items. When the provider supports it, the statements are sent in batches.
         /// </summary>
         /// <returns>The number of rows updated, as the provider counts them; -1 when it does not report a count.</returns>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public ValueTask<int> UpdateAsync<T>(IEnumerable<T> items, CancellationToken cancellationToken = default) => db.UpdateAsync(items, null, cancellationToken);
+        public ValueTask<int> UpdateAsync<T>(IEnumerable<T> items, CancellationToken cancellationToken = default) where T : IMapToTable<T> => db.UpdateAsync(items, null, cancellationToken);
         /// <summary>
         /// Update a list of items in the given transaction (on the Db's connection), or without one when it is null.
         /// </summary>
         /// <returns>The number of rows updated, as the provider counts them; -1 when it does not report a count.</returns>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public ValueTask<int> UpdateAsync<T>(IEnumerable<T> items, DbTransaction? transaction, CancellationToken cancellationToken = default) => DoAsync(db, QueryFactory<T>.UPDATE(db.MappingConvention), QueryFactory<T>.UpdateParameters(items), transaction, cancellationToken);
+        public ValueTask<int> UpdateAsync<T>(IEnumerable<T> items, DbTransaction? transaction, CancellationToken cancellationToken = default) where T : IMapToTable<T> => DoAsync(db, QueryFactory<T>.UPDATE(db.MappingConvention), QueryFactory<T>.UpdateParameters(items), transaction, cancellationToken);
 
         /// <summary>
         /// Select all items from a table
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public List<T> SelectAll<T>() => db.SelectAll<T>(null);
+        public List<T> SelectAll<T>() where T : IMapToTable<T> => db.SelectAll<T>(null);
         /// <summary>
         /// Select all items from a table, in the given transaction (on the Db's connection), or without one when it is null.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public List<T> SelectAll<T>(DbTransaction? transaction) => db.Sql(QueryFactory<T>.SELECTALL(db.MappingConvention)).InTransactionOrNot(transaction).AsEnumerableByReflection<T>().ToList();
+        public List<T> SelectAll<T>(DbTransaction? transaction) where T : IMapToTable<T> => db.Sql(QueryFactory<T>.SELECTALL(db.MappingConvention)).InTransactionOrNot(transaction).AsEnumerable<T>().ToList();
         /// <summary>
         /// Select all items from a table
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public IAsyncEnumerable<T> SelectAllAsync<T>(CancellationToken cancellationToken = default) => db.SelectAllAsync<T>(null, cancellationToken);
+        public IAsyncEnumerable<T> SelectAllAsync<T>(CancellationToken cancellationToken = default) where T : IMapToTable<T> => db.SelectAllAsync<T>(null, cancellationToken);
         /// <summary>
         /// Select all items from a table, in the given transaction (on the Db's connection), or without one when it is null.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public IAsyncEnumerable<T> SelectAllAsync<T>(DbTransaction? transaction, CancellationToken cancellationToken = default) => db.Sql(QueryFactory<T>.SELECTALL(db.MappingConvention)).InTransactionOrNot(transaction).AsEnumerableByReflectionAsync<T>(cancellationToken);
+        public IAsyncEnumerable<T> SelectAllAsync<T>(DbTransaction? transaction, CancellationToken cancellationToken = default) where T : IMapToTable<T> => db.Sql(QueryFactory<T>.SELECTALL(db.MappingConvention)).InTransactionOrNot(transaction).AsEnumerableAsync<T>(cancellationToken);
 
         /// <summary>
         /// Select a single item.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public T? SelectOne<T>(object key) => db.SelectOne<T>(key, null);
+        public T? SelectOne<T>(object key) where T : IMapToTable<T> => db.SelectOne<T>(key, null);
         /// <summary>
         /// Select a single item, in the given transaction (on the Db's connection), or without one when it is null.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public T? SelectOne<T>(object key, DbTransaction? transaction) => db
+        public T? SelectOne<T>(object key, DbTransaction? transaction) where T : IMapToTable<T> => db
             .Sql(QueryFactory<T>.SELECTONE(db.MappingConvention))
             .InTransactionOrNot(transaction)
             .WithKey(QueryFactory<T>.ToKey(key))
-            .AsEnumerableByReflection<T>().FirstOrDefault();
+            .AsEnumerable<T>().FirstOrDefault();
         /// <summary>
         /// Select a single item.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public ValueTask<T?> SelectOneAsync<T>(object key, CancellationToken cancellationToken = default) => db.SelectOneAsync<T>(key, null, cancellationToken);
+        public ValueTask<T?> SelectOneAsync<T>(object key, CancellationToken cancellationToken = default) where T : IMapToTable<T> => db.SelectOneAsync<T>(key, null, cancellationToken);
         /// <summary>
         /// Select a single item, in the given transaction (on the Db's connection), or without one when it is null.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public ValueTask<T?> SelectOneAsync<T>(object key, DbTransaction? transaction, CancellationToken cancellationToken = default) => AsyncEnumerableHelpers.FirstOrDefaultAsync(
+        public ValueTask<T?> SelectOneAsync<T>(object key, DbTransaction? transaction, CancellationToken cancellationToken = default) where T : IMapToTable<T> => AsyncEnumerableHelpers.FirstOrDefaultAsync(
             db.Sql(QueryFactory<T>.SELECTONE(db.MappingConvention))
               .InTransactionOrNot(transaction)
               .WithKey(QueryFactory<T>.ToKey(key))
-              .AsEnumerableByReflectionAsync<T>(cancellationToken),
+              .AsEnumerableAsync<T>(cancellationToken),
             cancellationToken);
 
         /// <summary>
         /// Delete a list of items. When the provider supports it, the statements are sent in batches.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public void Delete<T>(IEnumerable<T> items) => db.Delete(items, null);
+        public void Delete<T>(IEnumerable<T> items) where T : IMapToTable<T> => db.Delete(items, null);
         /// <summary>
         /// Delete a list of items in the given transaction (on the Db's connection), or without one when it is null.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public void Delete<T>(IEnumerable<T> items, DbTransaction? transaction) => Do(db, QueryFactory<T>.DELETE(db.MappingConvention), QueryFactory<T>.DeleteParameters(items), transaction);
+        public void Delete<T>(IEnumerable<T> items, DbTransaction? transaction) where T : IMapToTable<T> => Do(db, QueryFactory<T>.DELETE(db.MappingConvention), QueryFactory<T>.DeleteParameters(items), transaction);
         /// <summary>
         /// Delete a list of items. When the provider supports it, the statements are sent in batches.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public Task DeleteAsync<T>(IEnumerable<T> items, CancellationToken cancellationToken = default) => db.DeleteAsync(items, null, cancellationToken);
+        public Task DeleteAsync<T>(IEnumerable<T> items, CancellationToken cancellationToken = default) where T : IMapToTable<T> => db.DeleteAsync(items, null, cancellationToken);
         /// <summary>
         /// Delete a list of items in the given transaction (on the Db's connection), or without one when it is null.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public async Task DeleteAsync<T>(IEnumerable<T> items, DbTransaction? transaction, CancellationToken cancellationToken = default) => await DoAsync(db, QueryFactory<T>.DELETE(db.MappingConvention), QueryFactory<T>.DeleteParameters(items), transaction, cancellationToken).ConfigureAwait(false);
+        public async Task DeleteAsync<T>(IEnumerable<T> items, DbTransaction? transaction, CancellationToken cancellationToken = default) where T : IMapToTable<T> => await DoAsync(db, QueryFactory<T>.DELETE(db.MappingConvention), QueryFactory<T>.DeleteParameters(items), transaction, cancellationToken).ConfigureAwait(false);
 
         /// <summary>
         /// Count
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public int Count<T>() => db.Count<T>(null);
+        public int Count<T>() where T : IMapToTable<T> => db.Count<T>(null);
         /// <summary>
         /// Count, in the given transaction (on the Db's connection), or without one when it is null.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public int Count<T>(DbTransaction? transaction) => db.Sql(QueryFactory<T>.COUNT(db.MappingConvention)).InTransactionOrNot(transaction).AsScalar<int>();
+        public int Count<T>(DbTransaction? transaction) where T : IMapToTable<T> => db.Sql(QueryFactory<T>.COUNT(db.MappingConvention)).InTransactionOrNot(transaction).AsScalar<int>();
 
         /// <summary>
         /// Count
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public Task<int> CountAsync<T>(CancellationToken cancellationToken = default) => db.CountAsync<T>(null, cancellationToken);
+        public Task<int> CountAsync<T>(CancellationToken cancellationToken = default) where T : IMapToTable<T> => db.CountAsync<T>(null, cancellationToken);
         /// <summary>
         /// Count, in the given transaction (on the Db's connection), or without one when it is null.
         /// </summary>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public Task<int> CountAsync<T>(DbTransaction? transaction, CancellationToken cancellationToken = default) => db.Sql(QueryFactory<T>.COUNT(db.MappingConvention)).InTransactionOrNot(transaction).AsScalarAsync<int>(cancellationToken);
+        public Task<int> CountAsync<T>(DbTransaction? transaction, CancellationToken cancellationToken = default) where T : IMapToTable<T> => db.Sql(QueryFactory<T>.COUNT(db.MappingConvention)).InTransactionOrNot(transaction).AsScalarAsync<int>(cancellationToken);
     }
 
     private static CommandBuilder InTransactionOrNot(this CommandBuilder commandBuilder, DbTransaction? transaction)

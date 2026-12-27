@@ -51,21 +51,14 @@ for (int i = 1; i < 5000; i++)
 
 GC.KeepAlive(posts);
 
-// Reflection against the generated mapper. Timings, not a test: they depend on the machine and its load.
+// Timings, not a test: they depend on the machine and its load.
 const int Iterations = 2000;
 for (int round = 1; round <= 5; round++)
 {
-    var reflection = Measure(() => db.SelectAll<Post>());
-    var generated = Measure(() => db.Sql("select * from Post").AsEnumerable<Post>().ToList());
-    Console.WriteLine($"round {round}: reflection {reflection.TotalMilliseconds:F0} ms, generated mapper {generated.TotalMilliseconds:F0} ms");
-}
-
-static TimeSpan Measure(Func<List<Post>> read)
-{
     var stopwatch = Stopwatch.StartNew();
     for (int i = 0; i < Iterations; i++)
-        GC.KeepAlive(read());
-    return stopwatch.Elapsed;
+        GC.KeepAlive(db.SelectAll<Post>());
+    Console.WriteLine($"round {round}: {stopwatch.Elapsed.TotalMilliseconds:F0} ms");
 }
 
 [MapFromDataRecord]

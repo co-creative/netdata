@@ -27,10 +27,14 @@ namespace Net.Code.ADONet.SourceGenerators
                 && compilation is CSharpCompilation { LanguageVersion: >= LanguageVersion.CSharp11 }
                 && compilation.GetTypeByMetadataName(InterfaceName) is not null);
 
-            context.RegisterSourceOutput(types.Combine(implementsInterface), (spc, pair) => GenerateCode(spc, pair.Left.Mapper, pair.Left.MapperName, pair.Right));
+            // an older library does not have it
+            var implementsTable = context.CompilationProvider.Select((compilation, _) => compilation.GetTypeByMetadataName(TableInterfaceName) is not null);
+
+            context.RegisterSourceOutput(types.Combine(implementsInterface.Combine(implementsTable)), (spc, pair) => GenerateCode(spc, pair.Left.Mapper, pair.Left.MapperName, pair.Right.Left, pair.Right.Right));
         }
 
         const string InterfaceName = "Net.Code.ADONet.IMapFromDataRecord`1";
+        const string TableInterfaceName = "Net.Code.ADONet.IMapToTable`1";
 
 
         // Nested types with the same name in different types of one namespace would share one <Type>Mapper class.
@@ -61,7 +65,7 @@ namespace Net.Code.ADONet.SourceGenerators
         internal static readonly DiagnosticDescriptor NotPartial = new(
             id: "ADONET002",
             title: "Type is not partial",
-            messageFormat: "'{0}' is not partial, so '{1}' does not implement IMapFromDataRecord<{1}> and cannot be read with AsEnumerable<T>(); declare '{1}' and every type that contains it partial. {1}Mapper is still generated.",
+            messageFormat: "'{0}' is not partial, so '{1}' does not implement IMapFromDataRecord<{1}> and cannot be used with AsEnumerable<T>() or the CRUD helpers; declare '{1}' and every type that contains it partial. {1}Mapper is still generated.",
             category: "Net.Code.ADONet",
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true);
@@ -74,7 +78,7 @@ namespace Net.Code.ADONet.SourceGenerators
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
-        private static void GenerateCode(SourceProductionContext context, MapperInfo mapper, string mapperName, bool implementsInterface)
+        private static void GenerateCode(SourceProductionContext context, MapperInfo mapper, string mapperName, bool implementsInterface, bool implementsTable)
         {
             if (mapper.Unsupported is { } reason)
             {
@@ -94,7 +98,7 @@ namespace Net.Code.ADONet.SourceGenerators
                 context.ReportDiagnostic(Diagnostic.Create(NotPartial, notPartial.Location, notPartial.Name, mapper.Name));
             }
 
-            var result = SourceGenerationHelper.GenerateExtensionClass(mapper, mapperName, implementsInterface && mapper.NotPartial is null);
+            var result = SourceGenerationHelper.GenerateExtensionClass(mapper, mapperName, implementsInterface && mapper.NotPartial is null, implementsTable);
             context.AddSource(result.HintName, result.Text);
         }
     }

@@ -3,17 +3,19 @@ using System.Linq;
 
 namespace Net.Code.ADONet.Tests.Unit
 {
-    // Properties with a non-public setter or getter are skipped by reflection-based mapping
-    // (only public accessors are used), instead of crashing the whole mapping.
-    public class MappingNonPublicAccessorTests
+    // Properties with a non-public setter or getter are skipped by the generated
+    // mapping (only accessors it can call are used).
+    public partial class MappingNonPublicAccessorTests
     {
-        public class WithPrivateSetter
+        [MapFromDataRecord]
+        public partial class WithPrivateSetter
         {
             public int Id { get; private set; } = -1;
             public string Name { get; set; } = "";
         }
 
-        public class WithPrivateGetter
+        [MapFromDataRecord]
+        public partial class WithPrivateGetter
         {
             public int Id { get; set; }
             public string Secret { private get; set; } = "";
@@ -27,10 +29,8 @@ namespace Net.Code.ADONet.Tests.Unit
             table.Columns.Add("Name", typeof(string));
             table.Rows.Add(5, "Alice");
             using var reader = table.CreateDataReader();
-            var map = reader.GetMapper<WithPrivateSetter>(DbConfig.Default);
-
             await Assert.That(reader.Read()).IsTrue();
-            var item = map(reader);
+            var item = WithPrivateSetterMapper.ToWithPrivateSetter(reader);
             await Assert.That(item.Id).IsEqualTo(-1);
             await Assert.That(item.Name).IsEqualTo("Alice");
         }
@@ -38,7 +38,8 @@ namespace Net.Code.ADONet.Tests.Unit
         [Test]
         public async Task AsDataReader_SkipsValuesOfPropertyWithPrivateGetter()
         {
-            using var reader = new[] { new WithPrivateGetter { Id = 1, Secret = "s" } }.AsDataReader();
+            using var reader = new EnumerableDataReader<WithPrivateGetter>([new() { Id = 1, Secret = "s" }], QueryFactory<WithPrivateGetter>.WrittenColumns);
+            await Assert.That(reader.FieldCount).IsEqualTo(1);
             await Assert.That(reader.Read()).IsTrue();
             await Assert.That(reader.GetInt32(reader.GetOrdinal("Id"))).IsEqualTo(1);
         }

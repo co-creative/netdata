@@ -7,16 +7,17 @@ using System.Threading.Tasks;
 
 namespace Net.Code.ADONet.Tests.Unit.Extensions.Experimental
 {
-    public class QueryFactoryToKeyNonPrimitiveTests
+    public partial class QueryFactoryToKeyNonPrimitiveTests
     {
-        record Product([property: Key] string Code, string Name);
-        record Document(Guid Id, string Title);
-        record Price(decimal Id, string Label);
-        record Event(DateTime Id, string Label);
-        enum Color { Red, Green }
-        record Paint(Color Id, string Label);
-        record NullableKey(int? Id, string Label);
-        class Line
+        [MapFromDataRecord] internal partial record Product([property: Key] string Code, string Name);
+        [MapFromDataRecord] internal partial record Document(Guid Id, string Title);
+        [MapFromDataRecord] internal partial record Price(decimal Id, string Label);
+        [MapFromDataRecord] internal partial record Event(DateTime Id, string Label);
+        internal enum Color { Red, Green }
+        [MapFromDataRecord] internal partial record Paint(Color Id, string Label);
+        [MapFromDataRecord] internal partial record NullableKey(int? Id, string Label);
+        [MapFromDataRecord]
+        internal partial class Line
         {
             [Key] public string? OrderCode { get; set; }
             [Key] public int LineNumber { get; set; }
@@ -27,7 +28,7 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions.Experimental
         public async Task StringKeyValue()
         {
             var key = QueryFactory<Product>.ToKey("ABC");
-            await Assert.That(key.values.Equals(new[] { ("Code", (object)"ABC") })).IsTrue();
+            await Assert.That(key).IsEquivalentTo(new[] { ("Code", (object)"ABC") }, CollectionOrdering.Matching);
         }
 
         [Test]
@@ -35,14 +36,14 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions.Experimental
         {
             var id = Guid.NewGuid();
             var key = QueryFactory<Document>.ToKey(id);
-            await Assert.That(key.values.Equals(new[] { ("Id", (object)id) })).IsTrue();
+            await Assert.That(key).IsEquivalentTo(new[] { ("Id", (object)id) }, CollectionOrdering.Matching);
         }
 
         [Test]
         public async Task DecimalKeyValue()
         {
             var key = QueryFactory<Price>.ToKey(12.5m);
-            await Assert.That(key.values.Equals(new[] { ("Id", (object)12.5m) })).IsTrue();
+            await Assert.That(key).IsEquivalentTo(new[] { ("Id", (object)12.5m) }, CollectionOrdering.Matching);
         }
 
         [Test]
@@ -50,44 +51,28 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions.Experimental
         {
             var d = new DateTime(2024, 1, 2);
             var key = QueryFactory<Event>.ToKey(d);
-            await Assert.That(key.values.Equals(new[] { ("Id", (object)d) })).IsTrue();
+            await Assert.That(key).IsEquivalentTo(new[] { ("Id", (object)d) }, CollectionOrdering.Matching);
         }
 
         [Test]
         public async Task EnumKeyValue()
         {
             var key = QueryFactory<Paint>.ToKey(Color.Green);
-            await Assert.That(key.values.Equals(new[] { ("Id", (object)Color.Green) })).IsTrue();
+            await Assert.That(key).IsEquivalentTo(new[] { ("Id", (object)Color.Green) }, CollectionOrdering.Matching);
         }
 
         [Test]
         public async Task NullableKeyWithUnderlyingValue()
         {
             var key = QueryFactory<NullableKey>.ToKey(5);
-            await Assert.That(key.values.Equals(new[] { ("Id", (object)5) })).IsTrue();
+            await Assert.That(key).IsEquivalentTo(new[] { ("Id", (object)5) }, CollectionOrdering.Matching);
         }
 
         [Test]
-        public async Task StringKeyPropertyValue()
+        public async Task CompositeKey_IsATupleInTheOrderOfTheProperties()
         {
-            var key = QueryFactory<Product>.ToKey(new { Code = "ABC" });
-            await Assert.That(key.values.Equals(new[] { ("Code", (object)"ABC") })).IsTrue();
-        }
-
-        [Test]
-        public async Task EnumKeyPropertyValue()
-        {
-            var key = QueryFactory<Paint>.ToKey(new { Id = Color.Red });
-            await Assert.That(key.values.Equals(new[] { ("Id", (object)Color.Red) })).IsTrue();
-        }
-
-        [Test]
-        public async Task CompositeKeyWithStringStillWorks()
-        {
-            var key = QueryFactory<Line>.ToKey(new { OrderCode = "X", LineNumber = 3 });
-            await Assert.That(key.values.Count).IsEqualTo(2);
-            await Assert.That(key.values).Contains(("OrderCode", (object)"X"));
-            await Assert.That(key.values).Contains(("LineNumber", (object)3));
+            var key = QueryFactory<Line>.ToKey(("X", 3));
+            await Assert.That(key).IsEquivalentTo(new[] { ("OrderCode", (object)"X"), ("LineNumber", (object)3) }, CollectionOrdering.Matching);
         }
 
         [Test]
@@ -101,7 +86,11 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions.Experimental
         [Test]
         public async Task BareValueForCompositeKey_Throws()
         {
-            await Assert.That(() => QueryFactory<Line>.ToKey("X")).ThrowsExactly<InvalidOperationException>();
+            foreach (var key in new object[] { "X", (3, "X"), ("X", 3, 4), ("X", (int?)null), new { OrderCode = "X", LineNumber = 3 } })
+            {
+                var ex = await Assert.That(() => QueryFactory<Line>.ToKey(key)).ThrowsExactly<InvalidOperationException>();
+                await Assert.That(ex!.Message).Contains("OrderCode [String], LineNumber [Int32] (a tuple with these values, in this order)");
+            }
         }
 
         [Test]
@@ -120,9 +109,10 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions.Experimental
         }
     }
 
-    public class QueryFactoryConcurrencyTests
+    public partial class QueryFactoryConcurrencyTests
     {
-        class ConcurrencyEntity
+        [MapFromDataRecord]
+        internal partial class ConcurrencyEntity
         {
             public int Id { get; set; }
             public string? Name { get; set; }
@@ -137,7 +127,7 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions.Experimental
                 .Select(i =>
                 {
                     var prefix = $"p{i}_";
-                    return new MappingConvention(s => prefix + s, s => s, '@');
+                    return new MappingConvention(s => prefix + s, '@');
                 })
                 .ToArray();
 
@@ -148,7 +138,7 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions.Experimental
 
             for (int i = 0; i < n; i++)
             {
-                await Assert.That(results[i].SelectAll).IsEqualTo($"SELECT p{i}_Id, p{i}_Name FROM p{i}_ConcurrencyEntity");
+                await Assert.That(results[i].SelectAll).IsEqualTo($"SELECT p{i}_Id AS Id, p{i}_Name AS Name FROM p{i}_ConcurrencyEntity");
                 await Assert.That(QueryFactory<ConcurrencyEntity>.Get(conventions[i])).IsEqualTo(results[i]); // equal, not necessarily cached: the cache is bounded
             }
         }

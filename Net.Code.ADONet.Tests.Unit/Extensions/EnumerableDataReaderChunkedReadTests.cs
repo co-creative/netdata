@@ -17,7 +17,12 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions
 
         private static DbDataReader ReaderFor(Item item)
         {
-            var reader = new[] { item }.AsDataReader();
+            var reader = new EnumerableDataReader<Item>([item],
+            [
+                new("Bytes", typeof(byte[])) { Get = x => x.Bytes },
+                new("Chars", typeof(char[])) { Get = x => x.Chars },
+                new("Text", typeof(string)) { Get = x => x.Text },
+            ]);
             if (!reader.Read()) Assert.Fail("Expected a row.");
             return reader;
         }

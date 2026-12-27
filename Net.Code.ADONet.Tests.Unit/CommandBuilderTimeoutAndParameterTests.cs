@@ -149,45 +149,6 @@ namespace Net.Code.ADONet.Tests.Unit
         }
     }
 
-    public class CaseInsensitiveMappingTests
-    {
-        public class Source
-        {
-            public int id { get; set; }
-            public string? NAME { get; set; }
-        }
-        public class Target
-        {
-            public int Id { get; set; }
-            public string? Name { get; set; }
-        }
-        public class TargetWithCaseVariants
-        {
-            public string? Name { get; set; }
-            public string? NAME { get; set; }
-        }
-
-        [Test]
-        public async Task AsEnumerable_ColumnNamesDifferInCase_AreMapped()
-        {
-            var command = new FakeCommand(new FakeConnection());
-            command.SetResultSet(new[] { new Source { id = 3, NAME = "x" } });
-            var result = new CommandBuilder(command, DbConfig.Default).AsEnumerableByReflection<Target>().Single();
-            await Assert.That(result.Id).IsEqualTo(3);
-            await Assert.That(result.Name).IsEqualTo("x");
-        }
-
-        [Test]
-        public async Task AsEnumerable_ExactMatchIsPreferred()
-        {
-            var command = new FakeCommand(new FakeConnection());
-            command.SetResultSet(new[] { new Source { id = 3, NAME = "x" } });
-            var result = new CommandBuilder(command, DbConfig.Default).AsEnumerableByReflection<TargetWithCaseVariants>().Single();
-            await Assert.That(result.NAME).IsEqualTo("x");
-            await Assert.That(result.Name).IsNull();
-        }
-    }
-
     public class DbLazyConnectionTests
     {
         [Test]
@@ -209,9 +170,10 @@ namespace Net.Code.ADONet.Tests.Unit
         }
     }
 
-    public class CrudParameterTests
+    public partial class CrudParameterTests
     {
-        public class Item
+        [MapFromDataRecord]
+        public partial class Item
         {
             [Key]
             [DatabaseGenerated(DatabaseGeneratedOption.Identity)]

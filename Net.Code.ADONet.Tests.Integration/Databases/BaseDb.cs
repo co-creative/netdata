@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data.Common;
+using System.Linq;
 using Net.Code.ADONet.Tests.Integration.Data;
 
 namespace Net.Code.ADONet.Tests.Integration.Databases
@@ -21,8 +22,9 @@ namespace Net.Code.ADONet.Tests.Integration.Databases
         public virtual bool SupportsBulkInsert => false;
         public string Name => GetType().Name.Replace("Db", "");
 
-        protected string GetTableName<TInner>() => typeof(TInner).GetTableName(Config.MappingConvention);
-        protected string GetColumnName<TInner>(string propertyName) => typeof(TInner).GetProperty(propertyName)?.GetColumnName(Config.MappingConvention) ?? propertyName;
+        protected string GetTableName<TInner>() where TInner : IMapToTable<TInner> => QueryFactory<TInner>.TableName(Config.MappingConvention);
+        protected string GetColumnName<TInner>(string propertyName) where TInner : IMapToTable<TInner>
+            => QueryFactory<TInner>.ColumnName(TInner.Table.Columns.Single(c => c.Property == propertyName), Config.MappingConvention);
         public virtual string CreatePersonTable => $"""
             CREATE TABLE {GetTableName<Person>()} (
                 {GetColumnName<Person>(nameof(Person.Id))} int not null,
@@ -36,7 +38,7 @@ namespace Net.Code.ADONet.Tests.Integration.Databases
             """;
 
         public virtual string CreateProductTable => $"""
-            CREATE TABLE {typeof(Product).GetTableName(Config.MappingConvention)} (
+            CREATE TABLE {GetTableName<Product>()} (
                {GetColumnName<Product>(nameof(Product.Id))} int not null,
                {GetColumnName<Product>(nameof(Product.Name))} varchar(100),
                {GetColumnName<Product>(nameof(Product.Price))} decimal(16,2) not null
@@ -44,7 +46,7 @@ namespace Net.Code.ADONet.Tests.Integration.Databases
             """;
 
         public virtual string CreateAddressTable => $"""
-            CREATE TABLE {typeof(Address).GetTableName(Config.MappingConvention)} (
+            CREATE TABLE {GetTableName<Address>()} (
                 {GetColumnName<Address>(nameof(Address.Id))} int not null,
                 {GetColumnName<Address>(nameof(Address.Street))} varchar(100),
                 {GetColumnName<Address>(nameof(Address.ZipCode))} varchar(20),
@@ -52,9 +54,9 @@ namespace Net.Code.ADONet.Tests.Integration.Databases
                 {GetColumnName<Address>(nameof(Address.Country))} varchar(100)
             );
             """;
-        public virtual string DropPersonTable => $"DROP TABLE {typeof(Person).GetTableName(Config.MappingConvention)}";
-        public virtual string DropProductTable => $"DROP TABLE {typeof(Product).GetTableName(Config.MappingConvention)}";
-        public virtual string DropAddressTable => $"DROP TABLE {typeof(Address).GetTableName(Config.MappingConvention)}";
+        public virtual string DropPersonTable => $"DROP TABLE {GetTableName<Person>()}";
+        public virtual string DropProductTable => $"DROP TABLE {GetTableName<Product>()}";
+        public virtual string DropAddressTable => $"DROP TABLE {GetTableName<Address>()}";
 
         private string ToDb(string name) => Config.MappingConvention.ToDb(name);
 

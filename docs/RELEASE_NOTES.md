@@ -6,6 +6,23 @@ The playground includes an opt-in browser storage experiment that saves SQLite s
 
 The playground can also open a selected SQLite file as a temporary local copy at `/finance.db` for snippets. The copy is discarded on reload and does not change the original.
 
+## Unreleased
+
+### Breaking
+
+- **The CRUD helpers and `BulkCopy` need a `partial` type marked `[MapFromDataRecord]`**, as `AsEnumerable<T>()` does. They use the table, key and columns that the source generator writes, not reflection, so they are safe for trimming and Native AOT. See [the migration guide](MIGRATING_TO_8.md#commands-transactions-and-crud-helpers).
+- They read rows with the generated mapper, with its rules for numbers and `NULL`.
+- `SelectOne` takes a tuple for a composite key, `SelectOne<OrderLine>((10, 2))`, instead of an object with the key properties.
+- `MappingConvention` no longer has `FromDb`, which only the reflection mapping used.
+
+### Added
+
+- `IMapToTable<T>`, implemented by the generator: the table, key and columns of a type.
+
+### Fixed
+
+- A property named after a C# keyword (`@class`) no longer makes the generated mapper fail to compile.
+
 ## 8.0.0-preview.6
 
 Released 2026-12-27.

@@ -218,6 +218,6 @@ public class SchemaCheckTests
         reader.GetFieldType(NSubstitute.Arg.Any<int>()).Returns<Type>(_ => throw new InvalidOperationException("no type before the first row"));
         var columns = new[] { new MappedColumn("Id", typeof(int), false), new MappedColumn("Name", typeof(decimal), false) };
 
-        MappingValidation.Check(reader, typeof(Product), columns, checkTypes: true, "SELECT");
+        MappingValidation.Check(reader, typeof(Product), columns, checkTypes: true, "SELECT", allowNarrowing: false);
     }
 }

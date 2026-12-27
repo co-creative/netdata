@@ -25,7 +25,7 @@ Fix: use a [supported type](SOURCE_GENERATOR.md#supported-property-types), mark 
 
 ## ADONET002: type is not partial
 
-The type, or a type that contains it, is not `partial`. `ProductMapper` is generated, but the type does not implement `IMapFromDataRecord<T>`, so `AsEnumerable<Product>()` does not compile.
+The type, or a type that contains it, is not `partial`. `ProductMapper` is generated, but the type does not implement `IMapFromDataRecord<T>`, so `AsEnumerable<Product>()` and the CRUD helpers do not compile.
 
 ```csharp fragment
 public static class Queries // ADONET002: Queries is not partial

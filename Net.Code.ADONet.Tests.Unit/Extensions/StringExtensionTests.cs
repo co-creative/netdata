@@ -29,44 +29,6 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions
             const string s = "aBc!@#DeF_012[]";
             await Assert.That(s.ToUpperRemoveSpecialChars()).IsEqualTo("ABCDEF012");
         }
-        [Test]
-        public async Task ToPascalCase_NullInput_ReturnsEmpty()
-        {
-            // The extensions are declared on string, and accept null.
-            string s = null!;
-            await Assert.That(s.ToPascalCase()).IsEmpty();
-        }
-        [Test]
-        public async Task ToPascalCase_EmptyInput_ReturnsNull()
-        {
-            string s = string.Empty;
-            await Assert.That(s.ToPascalCase()).IsEqualTo(string.Empty);
-        }
-        [Test]
-        public async Task ToPascalCase_SingleWord_ReturnsWordToUpper()
-        {
-            const string s = "WORD";
-            await Assert.That(s.ToPascalCase()).IsEqualTo("Word");
-        }
-        [Test]
-        public async Task ToPascalCase_SingleLowerWord_ReturnsWordToUpper()
-        {
-            const string s = "word";
-            await Assert.That(s.ToPascalCase()).IsEqualTo("Word");
-        }
-
-        [Test]
-        public async Task ToPascalCase_RemovesNonLetterOrDigits()
-        {
-            const string s = "SOME_WORD";
-            await Assert.That(s.ToPascalCase()).IsEqualTo("SomeWord");
-        }
-        [Test]
-        public async Task ToPascalCase_LowerCase_RemovesNonLetterOrDigits()
-        {
-            const string s = "some_word";
-            await Assert.That(s.ToPascalCase()).IsEqualTo("SomeWord");
-        }
 
         [Test]
         public async Task PascalCaseToSentence()

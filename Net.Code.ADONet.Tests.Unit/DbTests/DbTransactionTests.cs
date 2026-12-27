@@ -8,7 +8,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Net.Code.ADONet.Tests.Unit.DbTests;
 
-public record TransactionItem([property: Key] int Id, string Name);
+[MapFromDataRecord] public partial record TransactionItem([property: Key] int Id, string Name);
 
 /// <summary>A transaction begun through the Db, attached to the commands it executes (spec transactions, SQLite).</summary>
 public class DbTransactionTests

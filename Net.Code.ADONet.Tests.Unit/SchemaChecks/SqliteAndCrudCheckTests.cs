@@ -102,22 +102,16 @@ public class SqliteConfigTests
 }
 
 /// <summary>
-/// The reflection mapping behind the CRUD helpers runs the same check.
+/// The CRUD helpers run the same check.
 /// </summary>
-public class ReflectionCheckTests
+public partial class CrudCheckTests
 {
-    public class Person
+    [MapFromDataRecord]
+    public partial class Person
     {
         public int Id { get; set; }
         public string? Name { get; set; }
         public decimal Salary { get; set; }
-    }
-
-    public record PersonRecord(int Id, string? Name, decimal Salary);
-
-    public class OracleStyle
-    {
-        public int OrderID { get; set; }
     }
 
     sealed class TableCommand(DataTable table) : FakeCommand(new FakeConnection())
@@ -130,45 +124,6 @@ public class ReflectionCheckTests
         var table = new DataTable();
         foreach (var (name, type) in columns) table.Columns.Add(name, type);
         return table;
-    }
-
-    static CommandBuilder Command(DataTable table, DbConfig? config = null)
-        => new CommandBuilder(new TableCommand(table), config ?? DbConfig.Default).WithCommandText("SELECT Id, Name, Salary FROM Person");
-
-    [Test]
-    public async Task Properties_MissingAndMismatched_Throw()
-    {
-        var table = Table(("Id", typeof(int)), ("Salary", typeof(string)));
-        var e = (await Assert.That(() => Command(table).AsEnumerableByReflection<Person>().ToList()).ThrowsExactly<MappingException>())!;
-
-        await Assert.That(e.TargetType).IsEqualTo(typeof(Person));
-        await Assert.That(e.MissingColumns).IsEquivalentTo(["Name"], CollectionOrdering.Matching);
-        await Assert.That((await Assert.That(e.TypeMismatches).HasSingleItem())).IsEqualTo(new ColumnTypeMismatch("Salary", typeof(string), typeof(decimal)));
-        await Assert.That(e.Message).EndsWith("SELECT Id, Name, Salary FROM Person");
-    }
-
-    [Test]
-    public async Task ConstructorParameters_MissingAndMismatched_Throw()
-    {
-        var table = Table(("Id", typeof(int)), ("Salary", typeof(string)));
-        var e = (await Assert.That(() => Command(table).AsEnumerableByReflection<PersonRecord>().ToList()).ThrowsExactly<MappingException>())!;
-
-        await Assert.That(e.MissingColumns).IsEquivalentTo(["Name"], CollectionOrdering.Matching);
-        await Assert.That((await Assert.That(e.TypeMismatches).HasSingleItem()).Column).IsEqualTo("Salary");
-    }
-
-    [Test]
-    public async Task Matching_IsCaseInsensitive_AndUsesFromDb()
-    {
-        // ORDER_I_D (the pre-7.2 name) is found through FromDb, as the reflection mapper finds it
-        var table = Table(("ORDER_I_D", typeof(int)));
-        table.Rows.Add(5);
-        var item = Command(table, DbConfig.Oracle).AsEnumerableByReflection<OracleStyle>().Single();
-        await Assert.That(item.OrderID).IsEqualTo(5);
-
-        var lower = Table(("id", typeof(int)), ("name", typeof(string)), ("salary", typeof(decimal)));
-        lower.Rows.Add(1, "x", 2m);
-        await Assert.That(Command(lower).AsEnumerableByReflection<Person>().Single().Salary).IsEqualTo(2m);
     }
 
     [Test]

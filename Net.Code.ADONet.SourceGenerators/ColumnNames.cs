@@ -31,7 +31,8 @@ namespace Net.Code.ADONet.SourceGenerators
                 select (NamingConvention?)((int?)columnNamingConvention)
                 ).SingleOrDefault() ?? NamingConvention.PascalCase;
 
-        private static string? GetExplicitName(IPropertySymbol property) => property.GetAttributes()
+        /// <summary>The name in the <c>[Column]</c> attribute; null when there is none.</summary>
+        internal static string? GetExplicitName(IPropertySymbol property) => property.GetAttributes()
             .Where(a => a.AttributeClass?.Name == "ColumnAttribute")
             .Select(a => a.ConstructorArguments is [{ Value: string n }] ? n : null)
             .FirstOrDefault(n => n is not null);

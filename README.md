@@ -60,8 +60,8 @@ var products = db.Sql("SELECT Id, Name, Price FROM Product").AsEnumerable<Produc
 var points = db.Sql("SELECT X, Y FROM Point").AsEnumerable(r => new Point(r.GetInt32(0), r.GetInt32(1))).ToList();
 ```
 
-These read methods need no reflection and are safe for trimming and Native AOT. `WithParameters(object)` and the CRUD
-helpers use reflection and are annotated as not trimming/AOT compatible.
+These read methods need no reflection and are safe for trimming and Native AOT. The same goes for
+the CRUD helpers. `WithParameters(object)` uses reflection and is annotated as not trimming/AOT compatible.
 
 Version 8.0 targets .NET 10 and later. Upgrading from 7.x: see [Migrating to 8.0](https://co-creative.github.io/netdata/MIGRATING_TO_8.html).
 

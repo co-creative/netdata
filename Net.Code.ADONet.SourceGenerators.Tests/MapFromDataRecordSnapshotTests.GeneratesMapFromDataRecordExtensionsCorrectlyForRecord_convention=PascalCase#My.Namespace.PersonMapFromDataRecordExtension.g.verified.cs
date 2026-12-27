@@ -16,9 +16,16 @@ public static partial class PersonMapper
     private static System.NullReferenceException NullValue(IDataRecord record, int ordinal) => new("Column '" + record.GetName(ordinal) + "' is NULL, but the Person member it maps to is a non-nullable value type. Make that member nullable (e.g. int?), or filter or replace NULL in the query.");
 }
 
-partial record Person : global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>
+partial record Person : global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>, global::Net.Code.ADONet.IMapToTable<global::My.Namespace.Person>
 {
     static global::My.Namespace.Person global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>.Map(global::System.Data.IDataRecord record) => global::My.Namespace.PersonMapper.ToPerson(record);
     private static readonly global::Net.Code.ADONet.MappedColumn[] __mappedColumns = new global::Net.Code.ADONet.MappedColumn[] { new("Id", typeof(int), false), new("Age", typeof(int), true), new("Name", typeof(string), false) };
     static global::System.Collections.Generic.IReadOnlyList<global::Net.Code.ADONet.MappedColumn> global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>.Columns => __mappedColumns;
+    static global::Net.Code.ADONet.TableMapping<global::My.Namespace.Person> global::Net.Code.ADONet.IMapToTable<global::My.Namespace.Person>.Table => new(new global::Net.Code.ADONet.TableColumn<global::My.Namespace.Person>[]
+    {
+        new("Id", typeof(int)) { MappedName = "Id", IsKey = true, Get = static x => x.Id },
+        new("Age", typeof(int)) { MappedName = "Age", Get = static x => x.Age },
+        new("Name", typeof(string)) { MappedName = "Name", Get = static x => x.Name },
+    }
+    );
 }

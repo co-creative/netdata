@@ -18,15 +18,10 @@ internal static class MappingValidation
     /// <param name="columns">the columns the type maps</param>
     /// <param name="checkTypes">whether field types are checked (not for SQLite)</param>
     /// <param name="commandText">the command text, for the message</param>
-    /// <param name="fromDb">
-    /// for the reflection mapping: the convention's FromDb, which matches a column by its .NET name after an
-    /// exact and a case-insensitive match failed
-    /// </param>
     /// <param name="allowNarrowing">
-    /// whether a numeric column that does not always fit the property is accepted: for the reflection mapping, which
-    /// converts every number, and for Oracle
+    /// whether a numeric column that does not always fit the property is accepted: for Oracle
     /// </param>
-    internal static void Check(IDataRecord reader, Type targetType, IReadOnlyList<MappedColumn> columns, bool checkTypes, string? commandText, Func<string, string>? fromDb = null, bool allowNarrowing = true)
+    internal static void Check(IDataRecord reader, Type targetType, IReadOnlyList<MappedColumn> columns, bool checkTypes, string? commandText, bool allowNarrowing)
     {
         var fieldCount = reader.FieldCount;
         if (fieldCount == 0)
@@ -65,21 +60,7 @@ internal static class MappingValidation
         var unmapped = names.Where((name, i) => !mapped[i] && name.Length > 0).ToList();
         throw new MappingException(targetType, missing ?? [], mismatches ?? [], unmapped, commandText);
 
-        int Find(string name)
-        {
-            if (exact.TryGetValue(name, out var i) || ignoreCase.TryGetValue(name, out i))
-                return i;
-            if (fromDb is not null)
-            {
-                var dotnetName = fromDb(name);
-                for (i = 0; i < names.Length; i++)
-                {
-                    if (string.Equals(fromDb(names[i]), dotnetName, StringComparison.OrdinalIgnoreCase))
-                        return i;
-                }
-            }
-            return -1;
-        }
+        int Find(string name) => exact.TryGetValue(name, out var i) || ignoreCase.TryGetValue(name, out i) ? i : -1;
     }
 
     // Some providers might not report a field type before the first row: then the type is unknown, and compatible.

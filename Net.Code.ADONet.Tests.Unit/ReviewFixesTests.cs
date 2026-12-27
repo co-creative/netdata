@@ -8,110 +8,10 @@ using Microsoft.Data.Sqlite;
 
 namespace Net.Code.ADONet.Tests.Unit;
 
-public class NullInNonNullableValueTypeTests
+public partial class CrudInTransactionTests
 {
-    public class PersonClass
-    {
-        public int Id { get; set; }
-        public int Age { get; set; }
-    }
-
-    public record PersonRecord(int Id, int Age);
-
-    public record PersonRecordNullable(int Id, int? Age);
-
-    private static Db CreateDb()
-    {
-        var db = new Db("Data Source=:memory:", SqliteFactory.Instance);
-        db.Execute("CREATE TABLE Person (Id INTEGER, Age INTEGER); INSERT INTO Person VALUES (1, NULL)");
-        return db;
-    }
-
-    [Test]
-    public async Task Class_Throws_NamingTheColumn()
-    {
-        using var db = CreateDb();
-        var e = (await Assert.That(() => db.Sql("SELECT Id, Age FROM Person").AsEnumerableByReflection<PersonClass>().ToList()).ThrowsExactly<NullReferenceException>())!;
-        await Assert.That(e.Message).Contains("'Age'");
-    }
-
-    [Test]
-    public async Task Record_Throws_NamingTheColumn_LikeTheClass()
-    {
-        using var db = CreateDb();
-        var e = (await Assert.That(() => db.Sql("SELECT Id, Age FROM Person").AsEnumerableByReflection<PersonRecord>().ToList()).ThrowsExactly<NullReferenceException>())!;
-        await Assert.That(e.Message).Contains("'Age'");
-    }
-
-    [Test]
-    public async Task Record_WithNullableParameter_GetsNull()
-    {
-        using var db = CreateDb();
-        await Assert.That(db.Sql("SELECT Id, Age FROM Person").AsEnumerableByReflection<PersonRecordNullable>().Single().Age).IsNull();
-    }
-
-    [Test]
-    public async Task Record_MissingColumn_ThrowsWithTheColumnName()
-    {
-        using var db = CreateDb();
-        var e = (await Assert.That(() => db.Sql("SELECT Id FROM Person").AsEnumerableByReflection<PersonRecord>().ToList()).ThrowsExactly<MappingException>())!;
-        await Assert.That(e.Message).Contains("'Age'");
-    }
-}
-
-public class AcronymNamingTests
-{
-    public class Order
-    {
-        public int OrderID { get; set; }
-        public string? XMLData { get; set; }
-    }
-
-    public record OrderRecord(int OrderID, string? XMLData);
-
-    private static readonly DbConfig UpperCase = new(
-        _ => { },
-        new MappingConvention(StringExtensions.ToUpperWithUnderscores, StringExtensions.ToPascalCase, '@'));
-
-    private static (SqliteConnection, Db) Create(string columns)
-    {
-        var connection = new SqliteConnection("Data Source=:memory:");
-        var db = new Db(connection, UpperCase);
-        db.Execute($"CREATE TABLE ORDERS ({columns}); INSERT INTO ORDERS VALUES (7, '<x/>')");
-        return (connection, db);
-    }
-
-    [Test]
-    public async Task RunOfCapitals_IsOneWord()
-    {
-        var (connection, db) = Create("ORDER_ID INTEGER, XML_DATA TEXT");
-        using (connection)
-        {
-            var order = db.Sql("SELECT * FROM ORDERS").AsEnumerableByReflection<Order>().Single();
-            await Assert.That((order.OrderID, order.XMLData)).IsEqualTo((7, "<x/>"));
-            var record = db.Sql("SELECT * FROM ORDERS").AsEnumerableByReflection<OrderRecord>().Single();
-            await Assert.That(record).IsEqualTo(new OrderRecord(7, "<x/>"));
-        }
-    }
-
-    [Test]
-    public async Task ColumnsNamedTheOldWay_AreFoundThroughFromDb()
-    {
-        // before 7.2, OrderID mapped to ORDER_I_D; FromDb (ToPascalCase) still matches such columns
-        var (connection, db) = Create("ORDER_I_D INTEGER, X_M_L_DATA TEXT");
-        using (connection)
-        {
-            var order = db.Sql("SELECT * FROM ORDERS").AsEnumerableByReflection<Order>().Single();
-            await Assert.That((order.OrderID, order.XMLData)).IsEqualTo((7, "<x/>"));
-            var record = db.Sql("SELECT * FROM ORDERS").AsEnumerableByReflection<OrderRecord>().Single();
-            await Assert.That(record).IsEqualTo(new OrderRecord(7, "<x/>"));
-        }
-    }
-}
-
-public class CrudInTransactionTests
-{
-    public class Item
+    [MapFromDataRecord]
+    public partial class Item
     {
         public int Id { get; set; }
         public string? Name { get; set; }
@@ -198,26 +98,25 @@ public class CrudInTransactionTests
     }
 }
 
-public class ConventionCacheTests
+public partial class ConventionCacheTests
 {
-    public class Thing
+    [MapFromDataRecord]
+    public partial class Thing
     {
         public int Id { get; set; }
     }
 
     [Test]
-    public async Task ConventionsWithCapturingLambdas_DoNotGrowTheCachesWithoutLimit()
+    public async Task ConventionsWithCapturingLambdas_DoNotGrowTheCacheWithoutLimit()
     {
         for (var i = 0; i < 200; i++)
         {
             var prefix = "t" + i; // captured: every convention has new delegates, so it is a new cache key
-            var convention = new MappingConvention(name => prefix + name, name => name, '@');
+            var convention = new MappingConvention(name => prefix + name, '@');
             QueryFactory<Thing>.Get(convention);
-            FastReflection<Thing>.Instance.GetSettersForType(convention);
         }
 
         await Assert.That(QueryFactory<Thing>.CacheCount).IsBetween(1, BoundedCache.MaxEntries);
-        await Assert.That(FastReflection<Thing>.Instance.SetterCacheCount).IsBetween(1, BoundedCache.MaxEntries);
     }
 }
 

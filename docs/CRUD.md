@@ -1,6 +1,6 @@
 # CRUD helpers
 
-For simple tables, the CRUD helpers write the SQL for you from the type: one table per type, one column per property, and a key. They are extension methods on `IDb`.
+For simple tables, the CRUD helpers write the SQL for you from the type: one table per type, one column per property, and a key. They are extension methods on `IDb`. The type is `partial` and marked `[MapFromDataRecord]`, as for [`AsEnumerable<T>()`](READING.md): the source generator writes the table, key and columns, so the helpers use no reflection and are safe for trimming and Native AOT.
 
 | Method | Statement |
 |---|---|
@@ -34,7 +34,8 @@ Console.WriteLine(db.Count<Product>()); // 2
 Console.WriteLine(db.SelectOne<Product>("PEN")); // Product { Code = PEN, Name = Fountain pen, Price = 25 }
 Console.WriteLine(db.SelectOne<Product>("NIB") is null); // True
 
-record Product([property: Key] string Code, string Name, double Price);
+[MapFromDataRecord]
+public partial record Product([property: Key] string Code, string Name, double Price);
 ```
 
 ## Tables, columns and keys
@@ -62,10 +63,10 @@ The provider counts the rows. On SQL Server with `SET NOCOUNT ON` there is no co
 
 `SelectOne<T>(key)` takes the key value itself when the key is a single property: `db.SelectOne<Product>("PEN")`. The value must have the property's type; pass `42`, not `42L`, for an `int` key.
 
-For a composite key, pass an object with exactly the key properties:
+For a composite key, pass a tuple with the key values, in the order in which the type declares the properties:
 
 ```csharp fragment
-var line = db.SelectOne<OrderLine>(new { OrderId = 10, LineNumber = 2 });
+var line = db.SelectOne<OrderLine>((10, 2)); // [Key] int OrderId, [Key] int LineNumber
 ```
 
 ## Batching

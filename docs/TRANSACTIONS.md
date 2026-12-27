@@ -43,7 +43,8 @@ await using (var transaction = await db.BeginTransactionAsync())
 
 Console.WriteLine(await db.CountAsync<Item>()); // 0
 
-record Item([property: Key] int Id, string Name);
+[MapFromDataRecord]
+public partial record Item([property: Key] int Id, string Name);
 ```
 
 `BeginTransaction` returns an `IDbTransactionScope`. Commit or roll back through it, and dispose it: disposing a scope that was neither committed nor rolled back rolls the transaction back. Pass an isolation level to choose one other than the provider's default: `db.BeginTransaction(IsolationLevel.Serializable)`.

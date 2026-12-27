@@ -25,11 +25,11 @@ Net.Code.ADONet talks to the database through its ADO.NET provider, so it works 
 
 ## Naming conventions
 
-The convention converts a name at each capital letter: `OrderDate` becomes `ORDER_DATE` for Oracle and `order_date` for PostgreSQL. Reading back, a column is first matched exactly, then ignoring case, so `ORDER_DATE` and `order_date` both find `OrderDate`.
+The convention converts a name at each capital letter: `OrderDate` becomes `ORDER_DATE` for Oracle and `order_date` for PostgreSQL.
 
-A run of capitals is one word: `OrderID` becomes `ORDER_ID`, and `XMLData` becomes `XML_DATA`. (Before 7.2 it became `ORDER_I_D`; columns named that way are still found, through `FromDb`.)
+A run of capitals is one word: `OrderID` becomes `ORDER_ID`, and `XMLData` becomes `XML_DATA`. (Before 7.2 it became `ORDER_I_D`: give such a column its name with `[Column]`.)
 
-In your own SQL, the convention plays no part in the names you write; it only applies when the CRUD helpers match a column to a property. With PostgreSQL, `SelectAll<Order>()` fills `OrderDate` from `order_date`. For a generated mapper, set `ColumnNamingConvention = NamingConvention.lowercase` on the attribute.
+In your own SQL, the convention plays no part in the names you write; only the CRUD helpers and bulk copy apply it. With PostgreSQL, `SelectAll<Order>()` fills `OrderDate` from `order_date`. To read the result of your own SQL with a generated mapper, set `ColumnNamingConvention = NamingConvention.lowercase` on the attribute.
 
 ## Oracle
 
@@ -58,7 +58,6 @@ var config = new DbConfig(
     command => command.CommandTimeout = 120,
     new MappingConvention(
         ToDb: name => name.ToLowerInvariant(),
-        FromDb: name => name,
         Escape: '@'));
 
 using var connection = new SqliteConnection("Data Source=:memory:");
@@ -67,10 +66,11 @@ db.Execute("CREATE TABLE note (text TEXT)");
 db.Insert([new Note("hello")]);
 Console.WriteLine(db.Count<Note>()); // 1
 
-record Note(string Text);
+[MapFromDataRecord]
+public partial record Note(string Text);
 ```
 
-`ToDb` maps a .NET name to a database name. `FromDb` maps a column name back to a .NET name; it is used when a column matches no property through `ToDb`. `Escape` is the parameter prefix.
+`ToDb` maps a .NET name to a database name. `Escape` is the parameter prefix.
 
 A configuration of your own checks column types. For SQLite, turn that off, as `DbConfig.SQLite` does: `new DbConfig(hook, convention) { CheckColumnTypes = false }`.
 

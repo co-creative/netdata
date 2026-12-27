@@ -4,7 +4,8 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Net.Code.ADONet.Tests.Unit.Extensions.Experimental
 {
-    class MyEntityWithGeneratedId
+    [MapFromDataRecord]
+    partial class MyEntityWithGeneratedId
     {
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public int Id { get; set; }
@@ -12,13 +13,15 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions.Experimental
         public string? Description { get; set; }
     }
 
-    class MyEntity
+    [MapFromDataRecord]
+    partial class MyEntity
     {
         public int MyEntityId { get; set; }
         public string? Name { get; set; }
         public string? Description { get; set; }
     }
-    class MyEntityWithCompositeKey
+    [MapFromDataRecord]
+    partial class MyEntityWithCompositeKey
     {
         [Key]
         public string? Parent { get; set; }
@@ -97,13 +100,13 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions.Experimental
         public async Task Select()
         {
             var sql = query.Select;
-            await Assert.That(sql).IsEqualTo("SELECT MY_ENTITY_ID, NAME, DESCRIPTION FROM MY_ENTITY WHERE MY_ENTITY_ID = :MyEntityId");
+            await Assert.That(sql).IsEqualTo("SELECT MY_ENTITY_ID AS MyEntityId, NAME, DESCRIPTION FROM MY_ENTITY WHERE MY_ENTITY_ID = :MyEntityId");
         }
         [Test]
         public async Task SelectAll()
         {
             var sql = query.SelectAll;
-            await Assert.That(sql).IsEqualTo("SELECT MY_ENTITY_ID, NAME, DESCRIPTION FROM MY_ENTITY");
+            await Assert.That(sql).IsEqualTo("SELECT MY_ENTITY_ID AS MyEntityId, NAME, DESCRIPTION FROM MY_ENTITY");
         }
         [Test]
         public async Task Count()
@@ -139,13 +142,13 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions.Experimental
         public async Task Select()
         {
             var sql = query.Select;
-            await Assert.That(sql).IsEqualTo("SELECT my_entity_id, name, description FROM my_entity WHERE my_entity_id = @MyEntityId");
+            await Assert.That(sql).IsEqualTo("SELECT my_entity_id AS MyEntityId, name, description FROM my_entity WHERE my_entity_id = @MyEntityId");
         }
         [Test]
         public async Task SelectAll()
         {
             var sql = query.SelectAll;
-            await Assert.That(sql).IsEqualTo("SELECT my_entity_id, name, description FROM my_entity");
+            await Assert.That(sql).IsEqualTo("SELECT my_entity_id AS MyEntityId, name, description FROM my_entity");
         }
         [Test]
         public async Task Count()
@@ -194,83 +197,6 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions.Experimental
         {
             var sql = query.Count;
             await Assert.That(sql).IsEqualTo("SELECT COUNT(*) FROM MY_ENTITY_WITH_COMPOSITE_KEY");
-        }
-    }
-
-    public class QueryFactoryToKeyTests
-    {
-        record Person(int Id, string Name);
-        class PersonAddress
-        {
-            [Key] public int PersonId { get; set; }
-            [Key] public int AddressId { get; set; }
-        }
-
-        [Test]
-        public async Task IntegerKeyValue()
-        {
-            var key = QueryFactory<Person>.ToKey(5);
-            await Assert.That(key.values.Equals(new[] { ("Id", (object)5) })).IsTrue();
-        }
-        [Test]
-        public async Task IntegerKeyPropertyValue()
-        {
-            var key = QueryFactory<Person>.ToKey(new { Id = 5 });
-            await Assert.That(key.values.Equals(new[] { ("Id", (object)5) })).IsTrue();
-        }
-        [Test]
-        public async Task CompositeKeyValue()
-        {
-            var key = QueryFactory<PersonAddress>.ToKey(new { PersonId = 5, AddressId = 6 });
-            await Assert.That(key.values.Equals(new[] { ("PersonId", (object)5), ("AddressId", (object)6) })).IsTrue();
-        }
-
-    }
-
-    public class ValueListTests()
-    {
-        ValueList<int?> list = [1, 2, null, 3];
-
-        [Test]
-        public async Task Equals_SameTypeAndValues_Succeeds()
-        {
-            ValueList<int?> other = [1, 2, null, 3];
-            await Assert.That(list.Equals(other)).IsTrue();
-        }
-
-        [Test]
-        public async Task Equals_SameTypeOtherValues_Fails()
-        {
-            ValueList<int?> other = [1, 2, null, 4];
-            await Assert.That(list.Equals(other)).IsFalse();
-        }
-
-        [Test]
-        public async Task Equals_SameUnderlyingTypeAndValues_Succeeds()
-        {
-            List<int?> other = [1, 2, null, 3];
-            await Assert.That(list.Equals(other)).IsTrue();
-        }
-
-        [Test]
-        public async Task Equals_SameUnderlyingTypeOtherValues_Fails()
-        {
-            List<int?> other = [1, 2, null, 4];
-            await Assert.That(list.Equals(other)).IsFalse();
-        }
-
-        [Test]
-        public async Task Equals_SameUnderlyingTypeDefinedAsObjectAndSameValues_Succeeds()
-        {
-            List<object?> other = [1, 2, null, 3];
-            await Assert.That(list.Equals(other)).IsTrue();
-        }
-
-        [Test]
-        public async Task Equals_SameUnderlyingTypeDefinedAsObjectAndOtherValues_Fails()
-        {
-            List<object?> other = [1, 2, null, 4];
-            await Assert.That(list.Equals(other)).IsFalse();
         }
     }
 }

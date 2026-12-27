@@ -20,7 +20,7 @@ This page is for coding agents, and for people who review their code. The tests 
 | Call a stored procedure | `db.StoredProcedure(name)`, then as above. |
 | Use a transaction | `await using var transaction = await db.BeginTransactionAsync(cancellationToken: cancellationToken)`; every command and helper of the `Db` runs in it; then `CommitAsync`. See [Transactions](https://co-creative.github.io/netdata/TRANSACTIONS.md). |
 | Read several result sets | `AsMultiResultSetAsync<Order, OrderLine>(cancellationToken)` (two to five types). |
-| Insert, update, delete or select whole rows of one table | `InsertAsync(items, cancellationToken)`, `UpdateAsync` (returns the number of rows updated), `DeleteAsync`, `SelectOneAsync<T>(key, cancellationToken)`, `SelectAllAsync<T>`, `CountAsync<T>`. See [CRUD helpers](https://co-creative.github.io/netdata/CRUD.md). |
+| Insert, update, delete or select whole rows of one table | `InsertAsync(items, cancellationToken)`, `UpdateAsync` (returns the number of rows updated), `DeleteAsync`, `SelectOneAsync<T>(key, cancellationToken)`, `SelectAllAsync<T>`, `CountAsync<T>`. The type needs `[MapFromDataRecord]` and `partial`; a composite key is a tuple: `SelectOneAsync<OrderLine>((10, 2))`. See [CRUD helpers](https://co-creative.github.io/netdata/CRUD.md). |
 | Load many rows into SQL Server | `BulkCopyAsync(items, cancellationToken)`, from `Net.Code.ADONet.Extensions.SqlClient`. See [SQL Server extras](https://co-creative.github.io/netdata/SQL_SERVER.md). |
 | Log the commands | Pass an `ILogger` to the constructor: `new Db(connectionString, factory, logger)`. See [Logging](https://co-creative.github.io/netdata/LOGGING.md). |
 | Show which commands a change runs | `using var recording = db.StartRecording();` and compare `recording.ToText()` with an approved file. See [below](#show-what-a-change-does-to-the-database). |
@@ -95,7 +95,8 @@ static async Task Load(string connectionString, ILogger<Db> logger, IEnumerable<
     await db.BulkCopyAsync(products, cancellationToken);
 }
 
-public record Product(int Id, string Name, decimal Price);
+[MapFromDataRecord]
+public partial record Product(int Id, string Name, decimal Price);
 ```
 
 ## Rules
@@ -107,7 +108,7 @@ public record Product(int Id, string Name, decimal Price);
 5. **Read rows into a `public partial` record marked `[MapFromDataRecord]`**, with one property per column, named as the column. Rename in SQL with `AS` when the names differ. Make a property nullable (`int?`, `string?`) when its column can be `NULL`.
 6. **Pass the `CancellationToken`** to every async call. It is always the last parameter.
 7. **Use the library's API, not another's.** There is no `Query<T>`, `QueryAsync<T>` or `Execute(sql, parameters)` as in Dapper (`db.Execute(sql)` without parameters does exist), no `dynamic` rows, no `Select` on a command and no `Logger.Log`; the last three no longer exist in 8.0. See [Migrating to 8.0](https://co-creative.github.io/netdata/MIGRATING_TO_8.md).
-8. **For trimming and Native AOT**, add parameters with `WithParameter` and read into generated types. `WithParameters(object)`, the CRUD helpers and the SQL Server extras use reflection. See [Trimming and Native AOT](https://co-creative.github.io/netdata/SOURCE_GENERATOR.md#trimming-and-native-aot).
+8. **For trimming and Native AOT**, add parameters with `WithParameter` and read into generated types. `WithParameters(object)` and table-valued parameters use reflection; the CRUD helpers do not. See [Trimming and Native AOT](https://co-creative.github.io/netdata/SOURCE_GENERATOR.md#trimming-and-native-aot).
 9. **Fix a diagnostic instead of suppressing it.** Suppress ADONET003 to ADONET005 and ADONET007 only where the analyzer is wrong, with a comment that says why.
 
 ## Errors and their fixes
@@ -116,7 +117,7 @@ At compile time:
 
 | Error | Cause | Fix |
 |---|---|---|
-| CS0311, CS0315 on `AsEnumerable<T>()` or `Single<T>()` | `T` has no generated mapper. | Mark `T` `[MapFromDataRecord]` and declare it `partial` (a class or record, not a struct), or pass a mapping function: `AsEnumerable(r => ...)`. |
+| CS0311, CS0315 on `AsEnumerable<T>()`, `Single<T>()` or a CRUD helper | `T` has no generated mapper. | Mark `T` `[MapFromDataRecord]` and declare it `partial` (a class or record, not a struct), or pass a mapping function: `AsEnumerable(r => ...)`. |
 | [ADONET001](https://co-creative.github.io/netdata/ANALYZERS.md#adonet001-unsupported-property-type) | A property has a type the generator cannot read. | Use a [supported type](https://co-creative.github.io/netdata/SOURCE_GENERATOR.md#supported-property-types), or a mapping function. |
 | [ADONET002](https://co-creative.github.io/netdata/ANALYZERS.md#adonet002-type-is-not-partial) | The type, or a type that contains it, is not `partial`. | Declare each of them `partial`. |
 | [ADONET003](https://co-creative.github.io/netdata/ANALYZERS.md#adonet003-sql-parameter-is-not-supplied) | The SQL uses a parameter that the call does not supply. | Supply it, or remove it from the SQL. |

@@ -38,7 +38,7 @@ The list is turned into a `DataTable` with a column per public property, in decl
 
 ## Bulk copy
 
-`BulkCopy` and `BulkCopyAsync` load a list into a table with `SqlBulkCopy`, much faster than inserts for large numbers of rows. The table and column names follow the same rules as the [CRUD helpers](CRUD.md#tables-columns-and-keys), and columns are mapped by name, so the order of the columns in the table does not matter.
+`BulkCopy` and `BulkCopyAsync` load a list into a table with `SqlBulkCopy`, much faster than inserts for large numbers of rows. The table and column names follow the same rules as the [CRUD helpers](CRUD.md#tables-columns-and-keys), and columns are mapped by name, so the order of the columns in the table does not matter. As for those helpers, the type is `partial` and marked `[MapFromDataRecord]`.
 
 ```csharp fragment
 await db.BulkCopyAsync(products);

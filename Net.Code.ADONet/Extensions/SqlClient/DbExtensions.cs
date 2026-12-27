@@ -46,9 +46,7 @@ public static class DbExtensions
         /// </summary>
         /// <typeparam name="T"></typeparam>
         /// <param name="items"></param>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public void BulkCopy<T>(IEnumerable<T> items) => db.BulkCopy(items, null);
+        public void BulkCopy<T>(IEnumerable<T> items) where T : IMapToTable<T> => db.BulkCopy(items, null);
 
         /// <summary>
         /// Bulk copies the items to the table for type T, using the connection of the Db, in the given transaction.
@@ -56,12 +54,10 @@ public static class DbExtensions
         /// <typeparam name="T"></typeparam>
         /// <param name="items"></param>
         /// <param name="transaction">the transaction (on the Db's connection) to use, or null: within a transaction begun through the Db, that one</param>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public void BulkCopy<T>(IEnumerable<T> items, SqlTransaction? transaction)
+        public void BulkCopy<T>(IEnumerable<T> items, SqlTransaction? transaction) where T : IMapToTable<T>
         {
             using var bcp = GetBulkCopy<T>(db, GetSqlConnection(db.Connection), transaction);
-            using var datareader = items.AsDataReader();
+            using var datareader = new EnumerableDataReader<T>(items, QueryFactory<T>.WrittenColumns);
             var entry = BeginBulkCopy(db, bcp);
             try
             {
@@ -84,9 +80,7 @@ public static class DbExtensions
         /// <typeparam name="T"></typeparam>
         /// <param name="items"></param>
         /// <param name="cancellationToken"></param>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public ValueTask BulkCopyAsync<T>(IEnumerable<T> items, CancellationToken cancellationToken = default) => db.BulkCopyAsync(items, null, cancellationToken);
+        public ValueTask BulkCopyAsync<T>(IEnumerable<T> items, CancellationToken cancellationToken = default) where T : IMapToTable<T> => db.BulkCopyAsync(items, null, cancellationToken);
 
         /// <summary>
         /// Bulk copies the items to the table for type T, using the connection of the Db, in the given transaction.
@@ -95,13 +89,11 @@ public static class DbExtensions
         /// <param name="items"></param>
         /// <param name="transaction">the transaction (on the Db's connection) to use, or null: within a transaction begun through the Db, that one</param>
         /// <param name="cancellationToken"></param>
-        [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-        [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-        public async ValueTask BulkCopyAsync<T>(IEnumerable<T> items, SqlTransaction? transaction, CancellationToken cancellationToken = default)
+        public async ValueTask BulkCopyAsync<T>(IEnumerable<T> items, SqlTransaction? transaction, CancellationToken cancellationToken = default) where T : IMapToTable<T>
         {
             await db.ConnectAsync(cancellationToken).ConfigureAwait(false);
             using var bcp = GetBulkCopy<T>(db, GetSqlConnection(db.Connection), transaction);
-            var datareader = items.AsDataReader();
+            var datareader = new EnumerableDataReader<T>(items, QueryFactory<T>.WrittenColumns);
             await using var _ = datareader.ConfigureAwait(false);
             var entry = BeginBulkCopy(db, bcp);
             try
@@ -134,8 +126,7 @@ public static class DbExtensions
         => connection as SqlConnection
         ?? throw new NotSupportedException($"BulkCopy requires a {typeof(SqlConnection).FullName}, but the connection is a {connection.GetType().FullName}");
 
-    [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-    private static SqlBulkCopy GetBulkCopy<T>(IDb db, SqlConnection connection, SqlTransaction? transaction)
+    private static SqlBulkCopy GetBulkCopy<T>(IDb db, SqlConnection connection, SqlTransaction? transaction) where T : IMapToTable<T>
     {
         // Use the Db's own connection rather than a new connection from db.ConnectionString: once a
         // connection has been opened, SqlClient removes the password from its ConnectionString
@@ -145,15 +136,15 @@ public static class DbExtensions
             transaction = (SqlTransaction?)concrete.TransactionFor(transaction);
         var bcp = new SqlBulkCopy(connection, SqlBulkCopyOptions.Default, transaction)
         {
-            DestinationTableName = typeof(T).GetTableName(db.MappingConvention)
+            DestinationTableName = QueryFactory<T>.TableName(db.MappingConvention)
         };
 
         // by default, SqlBulkCopy assumes columns in the database 
         // are in same order as the columns of the source data reader
         // => add explicit column mappings by name
-        foreach (var p in typeof(T).GetProperties().Where(TypeExtensions.IsReadable).Where(TypeExtensions.IsMapped))
+        foreach (var c in QueryFactory<T>.WrittenColumns)
         {
-            bcp.ColumnMappings.Add(p.Name, p.GetColumnName(db.MappingConvention));
+            bcp.ColumnMappings.Add(c.Property, QueryFactory<T>.ColumnName(c, db.MappingConvention));
         }
 
         return bcp;

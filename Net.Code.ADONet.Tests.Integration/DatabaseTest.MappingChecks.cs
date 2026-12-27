@@ -40,7 +40,8 @@ namespace Net.Code.ADONet.Tests.Integration.Data
     public partial record MappingCheckNarrower(int? Quantity);
 
     /// <summary>One-word names, the same in every naming convention.</summary>
-    public record Attachment(int Id, byte[]? Data);
+    [MapFromDataRecord]
+    public partial record Attachment(int Id, byte[]? Data);
 }
 
 namespace IntegrationTests

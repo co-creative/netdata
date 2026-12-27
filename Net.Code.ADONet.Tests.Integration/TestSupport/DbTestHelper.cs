@@ -100,13 +100,11 @@ namespace Net.Code.ADONet.Tests.Integration.TestSupport
             }
         }
 
-        // Person's columns follow the mapping convention of each database, which only the reflection mapping
-        // (used by the CRUD helpers) applies at run time; the generated PersonMapper uses PascalCase names.
         public List<Person> GetAllPeopleGeneric()
         {
             return _db
                 .Sql(_personQuery.SelectAll)
-                .AsEnumerableByReflection<Person>()
+                .AsEnumerable<Person>()
                 .ToList();
         }
 
@@ -137,19 +135,21 @@ namespace Net.Code.ADONet.Tests.Integration.TestSupport
 
         Person MapPerson(IDataRecord r) => new()
         {
-            Id = r.Get<int>(GetColumnName<Person>(nameof(Person.Id))),
-            Email = r.Get<string>(GetColumnName<Person>(nameof(Person.Email))),
-            Name = r.Get<string>(GetColumnName<Person>(nameof(Person.Name))),
-            OptionalNumber = r.Get<int?>(GetColumnName<Person>(nameof(Person.OptionalNumber))),
-            RequiredNumber = r.Get<int>(GetColumnName<Person>(nameof(Person.RequiredNumber)))
+            Id = r.Get<int>(GetMappedName<Person>(nameof(Person.Id))),
+            Email = r.Get<string>(GetMappedName<Person>(nameof(Person.Email))),
+            Name = r.Get<string>(GetMappedName<Person>(nameof(Person.Name))),
+            OptionalNumber = r.Get<int?>(GetMappedName<Person>(nameof(Person.OptionalNumber))),
+            RequiredNumber = r.Get<int>(GetMappedName<Person>(nameof(Person.RequiredNumber))),
+            RegisteredAt = r.Get<DateTime>(GetMappedName<Person>(nameof(Person.RegisteredAt))),
+            BirthDate = r.Get<DateTime>(GetMappedName<Person>(nameof(Person.BirthDate)))
         };
 
         Address MapAddress(IDataRecord r) => new(
-            r.Get<int?>(GetColumnName<Address>(nameof(Address.Id))),
-            r.Get<string>(GetColumnName<Address>(nameof(Address.Street))),
-            r.Get<string>(GetColumnName<Address>(nameof(Address.ZipCode))),
-            r.Get<string>(GetColumnName<Address>(nameof(Address.City))),
-            r.Get<string>(GetColumnName<Address>(nameof(Address.Country))));
+            r.Get<int?>(GetMappedName<Address>(nameof(Address.Id))),
+            r.Get<string>(GetMappedName<Address>(nameof(Address.Street))),
+            r.Get<string>(GetMappedName<Address>(nameof(Address.ZipCode))),
+            r.Get<string>(GetMappedName<Address>(nameof(Address.City))),
+            r.Get<string>(GetMappedName<Address>(nameof(Address.Country))));
 
         public async Task<List<Person>> GetAllPeopleWithMappingFunctionAsync()
         {
@@ -160,7 +160,7 @@ namespace Net.Code.ADONet.Tests.Integration.TestSupport
 
         public List<Address> GetAllAddresses()
         {
-            return _db.Sql(_addressQuery.SelectAll).AsEnumerableByReflection<Address>().ToList();
+            return _db.Sql(_addressQuery.SelectAll).AsEnumerable<Address>().ToList();
         }
         public List<Product> GetAllProducts()
         {
@@ -247,7 +247,7 @@ namespace Net.Code.ADONet.Tests.Integration.TestSupport
             else
             {
                 return (ids, _db
-                    .Sql($"SELECT * FROM {GetTableName<Person>()} WHERE Id in ({string.Join(',', ids)})")
+                    .Sql($"{_personQuery.SelectAll} WHERE Id in ({string.Join(',', ids)})")
                     .AsEnumerable(MapPerson)
                     .ToArray());
             }
@@ -275,11 +275,13 @@ namespace Net.Code.ADONet.Tests.Integration.TestSupport
                 await _db.InsertAsync(list);
         }
 
-        public string GetTableName<TEntity>() => typeof(TEntity).GetTableName(_config.MappingConvention);
-        public string GetColumnName<TInner>(string propertyName)
-        {
-            return typeof(TInner).GetProperty(propertyName)?.GetColumnName(_config.MappingConvention) ?? propertyName;
-        }
+        public string GetTableName<TEntity>() where TEntity : IMapToTable<TEntity> => QueryFactory<TEntity>.TableName(_config.MappingConvention);
+
+        public string GetColumnName<TEntity>(string propertyName) where TEntity : IMapToTable<TEntity>
+            => QueryFactory<TEntity>.ColumnName(TEntity.Table.Columns.Single(c => c.Property == propertyName), _config.MappingConvention);
+
+        // the CRUD statements give each column the name that the generated mapper reads
+        public static string GetMappedName<TEntity>(string propertyName) where TEntity : IMapToTable<TEntity>
+            => TEntity.Table.Columns.Single(c => c.Property == propertyName).MappedName!;
     }
 }
-

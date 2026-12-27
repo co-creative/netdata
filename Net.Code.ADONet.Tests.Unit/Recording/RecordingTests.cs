@@ -16,7 +16,8 @@ public partial record RecordedProduct(int Id, string Name, double Price);
 [MapFromDataRecord]
 public partial record RecordedName(string Name);
 
-public class RecordedItem
+[MapFromDataRecord]
+public partial class RecordedItem
 {
     public int Id { get; set; }
     public string? Name { get; set; }

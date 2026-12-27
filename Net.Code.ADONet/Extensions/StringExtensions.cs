@@ -9,11 +9,6 @@ internal static class StringExtensions
         public string ToUpperRemoveSpecialChars()
             => string.IsNullOrEmpty(str) ? str : Regex.Replace(str, @"([^\w]|_)", "").ToUpperInvariant();
 
-        public string ToPascalCase() => str?.Aggregate(
-            (sb: new StringBuilder(), transform: (Func<char, char>)char.ToUpper),
-            (t, c) => char.IsLetterOrDigit(c) ? (t.sb.Append(t.transform(c)), char.ToLower) : (t.sb, char.ToUpper)
-            ).sb.ToString() ?? string.Empty;
-
         public string PascalCaseToSentence()
             => string.IsNullOrEmpty(str) ? str : string.Join(" ", SplitUpperCase(str));
 

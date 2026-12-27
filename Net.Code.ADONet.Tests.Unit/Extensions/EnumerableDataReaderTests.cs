@@ -12,6 +12,13 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions
             public bool Bool { get; set; }
         }
 
+        static readonly TableColumn<SomeClass>[] Columns =
+        [
+            new("Id", typeof(int)) { Get = x => x.Id },
+            new("CharArray", typeof(char[])) { Get = x => x.CharArray },
+            new("Bool", typeof(bool)) { Get = x => x.Bool },
+        ];
+
         SomeClass[] Items = Enumerable.Range(2, 10).Select(i => new SomeClass
         {
             Id = i,
@@ -22,7 +29,7 @@ namespace Net.Code.ADONet.Tests.Unit.Extensions
         [Test]
         public async Task AsDataReader()
         {
-            var reader = Items.AsDataReader();
+            var reader = new EnumerableDataReader<SomeClass>(Items, Columns);
 
             reader.Read();
 

@@ -37,13 +37,13 @@ namespace IntegrationTests.Mapping
         }
 
         [Test]
-        public async Task GeneratedMapperReadsTheSameValuesAsReflection()
+        public async Task GeneratedMapperReadsTheSameValuesAsAMappingFunction()
         {
-            var byReflection = _testHelper.GetAllPeopleGeneric().Select(Values);
+            var byFunction = _testHelper.GetAllPeopleWithMappingFunction().Select(Values);
             var generated = _testHelper.GetAllPeopleWithDataReaderMapper().Select(Values).ToList();
 
             await Assert.That(generated.Count).IsEqualTo(1000);
-            await Assert.That(generated.SequenceEqual(byReflection)).IsTrue();
+            await Assert.That(generated.SequenceEqual(byFunction)).IsTrue();
         }
 
         // Person.Equals compares only the Id

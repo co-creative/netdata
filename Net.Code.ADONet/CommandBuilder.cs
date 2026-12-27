@@ -72,11 +72,11 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
     private static object? Typed(Type type, string property, object? value)
         => value ?? TypedNull.Of(null, Array.Find(type.GetProperties(), p => p.Name == property)?.PropertyType);
 
-    internal CommandBuilder WithKey(DbKey key)
+    internal CommandBuilder WithKey((string name, object value)[] key)
     {
-        foreach (var v in key.values)
+        foreach (var (name, value) in key)
         {
-            WithParameter(v.name, v.value);
+            WithParameter(name, value);
         }
         return this;
     }
@@ -208,31 +208,6 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             CheckColumns<T>(reader);
             while (Read(reader, null))
                 yield return T.Map(reader);
-        }
-    }
-
-    /// <summary>
-    /// Maps each row with reflection; used by the CRUD helpers. Columns are mapped to properties
-    /// by name, using the mapping convention of the database (exact match first, then case-insensitive),
-    /// or to the parameters of a single 'record-like' constructor.
-    /// </summary>
-    [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-    [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-    internal IEnumerable<T> AsEnumerableByReflection<T>()
-    {
-        var entry = BeginEntry(RecordedCommandKind.Reader);
-        var reader = Execute.Reader(entry);
-        if (entry is not null)
-        {
-            foreach (var item in RecordedRows(reader, entry, r => r.GetMapper<T>(config, Command.CommandText)))
-                yield return item;
-            yield break;
-        }
-        using (reader)
-        {
-            var mapper = reader.GetMapper<T>(config, Command.CommandText);
-            while (Read(reader, null))
-                yield return mapper(reader);
         }
     }
 
@@ -638,38 +613,6 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             }
             if (!hasRow) yield break;
             yield return T.Map(reader);
-        }
-    }
-
-    /// <inheritdoc cref="AsEnumerableByReflection{T}()"/>
-    [RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-    [RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-    internal async IAsyncEnumerable<T> AsEnumerableByReflectionAsync<T>([EnumeratorCancellation] CancellationToken cancellationToken = default)
-    {
-        var entry = BeginEntry(RecordedCommandKind.Reader);
-        var reader = await ExecuteAsync.Reader(entry, cancellationToken).ConfigureAwait(false);
-        if (entry is not null)
-        {
-            await foreach (var item in RecordedRowsAsync(reader, entry, r => r.GetMapper<T>(config, Command.CommandText), cancellationToken).ConfigureAwait(false))
-                yield return item;
-            yield break;
-        }
-        await using var _ = reader.ConfigureAwait(false);
-        var map = reader.GetMapper<T>(config, Command.CommandText);
-        while (true)
-        {
-            // not a helper method: that would be a second state machine for every row
-            bool hasRow;
-            try
-            {
-                hasRow = await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception e) when (Failed(Owner, Command, null, e))
-            {
-                throw;
-            }
-            if (!hasRow) yield break;
-            yield return map(reader);
         }
     }
 

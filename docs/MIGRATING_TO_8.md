@@ -64,7 +64,12 @@ Check these differences when you switch a type to a generated mapper:
 
 - `Update` and `UpdateAsync` return the number of rows updated (`int`, `ValueTask<int>`). Calls compile unchanged; recompile code built against 7.x.
 - `AsMultiResultSet` throws `InvalidOperationException` when the command returns fewer result sets than you read. It used to give empty collections.
-- The CRUD helpers and `AsScalar` convert values with the invariant culture, no longer with the culture of the thread. This matters for numbers and dates stored as text, as SQLite does: if your application wrote such text itself in another format, read it as a `string`.
+- **The CRUD helpers and `BulkCopy` need a generated type**, like `AsEnumerable<T>()`: mark it `[MapFromDataRecord]` and declare it `partial`. Any other type gives CS0311 or CS0315. So a struct, a private type, or a type with a property that a [mapper cannot read](SOURCE_GENERATOR.md#supported-property-types) needs plain SQL, or `[NotMapped]` on that property.
+- They read rows with the generated mapper, so its rules apply: a number must [always fit](MAPPING.md#numbers) the property (a `bigint` column for an `int` property throws), and a non-nullable `string` does not accept `NULL`.
+- **`SelectOne` takes a tuple for a composite key**, not an object: write `SelectOne<OrderLine>((10, 2))` for `SelectOne<OrderLine>(new { OrderId = 10, LineNumber = 2 })`. The values have the order in which the type declares its key properties. For a single key, pass the value, not an object with the property. The old forms still compile, and throw `InvalidOperationException`.
+- `SelectOne` and `SelectAll` give a column an alias when the database's naming convention differs from the type's: `SELECT unit_price AS UnitPrice`. This changes recorded or logged SQL, not the result.
+- `MappingConvention` has no `FromDb` any more: leave that argument out of your own `DbConfig`. A column that kept its name from before 7.2 (`ORDER_I_D` for `OrderID`) needs `[Column("ORDER_I_D")]`.
+- `AsScalar` converts values with the invariant culture, no longer with the culture of the thread, and the CRUD helpers read text with the getters of the provider. This matters for numbers and dates stored as text, as SQLite does: if your application wrote such text itself in another format, read it as a `string`.
 
 ## Mapping errors: MappingException
 
@@ -72,9 +77,9 @@ The generic read methods and the CRUD helpers check the result's columns against
 
 - Code that caught `IndexOutOfRangeException` (missing column) or `InvalidCastException` (wrong type) from mapping must catch `MappingException`. It derives from `InvalidOperationException`, so `catch (InvalidOperationException)` still works.
 - The error now also comes when the result has no rows.
-- In the CRUD helpers, a settable property without a column was left at its default value, and a column of another category (text for a `decimal`) was converted with `Convert.ChangeType`. Both now throw. Make the column types match the properties.
+- In the CRUD helpers, a column of another category (text for a `decimal`) was converted with `Convert.ChangeType`. It now throws. Make the column types match the properties.
 - For SQLite only names are checked: `new Db(..., SqliteFactory.Instance)` now uses `DbConfig.SQLite`. If you pass a `DbConfig` of your own for SQLite, set `CheckColumnTypes = false` on it.
-- A hand-written `IMapFromDataRecord<T>` implementation must also implement `Columns`.
+- A hand-written `IMapFromDataRecord<T>` implementation must also implement `Columns`; for the CRUD helpers, implement `IMapToTable<T>` too.
 
 ## Types from other assemblies
 
@@ -138,7 +143,7 @@ Calls compile unchanged, but code compiled against 7.x must be recompiled: the o
 
 ## New in 8.0
 
-- `IMapFromDataRecord<T>`, implemented by the generator for `partial` `[MapFromDataRecord]` types, with the columns each type reads.
+- `IMapFromDataRecord<T>`, implemented by the generator for `partial` `[MapFromDataRecord]` types, with the columns each type reads, and `IMapToTable<T>`, with its table, key and columns.
 - `Get<T>(name)` and `Get<T>(position)` on `IDataRecord`, for mapping functions.
 - `[NotMapped]` leaves a property out, in generated mappers and in the CRUD helpers.
 - `MappingException`, thrown before the first row when the result does not match the type.

@@ -1,9 +1,6 @@
 # Mapping rows to types
 
-This page describes how a row becomes a `T`. There are two mappings:
-
-- **Generated mappers**, used by `AsEnumerable<T>()`, `AsEnumerableAsync<T>()`, `Single<T>()`, `SingleAsync<T>()` and `AsMultiResultSet<...>()`. The [source generator](SOURCE_GENERATOR.md) writes them at compile time for each `partial` type marked `[MapFromDataRecord]`.
-- **Reflection**, used by the [CRUD helpers](CRUD.md) (`SelectOne`, `SelectAll` and their async forms), which also turn a `T` into a statement.
+This page describes how a row becomes a `T`, and how the [CRUD helpers](CRUD.md) find the table and columns of a `T`. Both use code that the [source generator](SOURCE_GENERATOR.md) writes at compile time for each `partial` type marked `[MapFromDataRecord]`.
 
 ## Generated mappers
 
@@ -152,28 +149,13 @@ Oracle has one numeric type, `NUMBER`, so there every numeric column passes and 
 
 `MappingException` derives from `InvalidOperationException`. Its properties are `TargetType`, `MissingColumns`, `TypeMismatches` (column, field type and property type), `UnmappedColumns` and `CommandText`. Parameter values are never part of it.
 
-## Reflection, in the CRUD helpers
+## Tables, for the CRUD helpers
 
-The CRUD helpers map any type, without an attribute, through reflection compiled to delegates once per type. They are not safe for trimming or Native AOT.
+The CRUD helpers and `BulkCopy` use the table, key and columns that the generator writes for the same `[MapFromDataRecord]` type (`IMapToTable<T>.Table`).
 
-**A record, or a class with one constructor that takes every property.** When `T` has exactly one public constructor, and its parameters have the same names and types, in the same order, as the public properties, each row is passed to that constructor. Every property must have a column.
-
-**A class with a parameterless constructor.** Otherwise `T` needs a public parameterless constructor. Each column is written to the public settable property with the same name. A column without a property is ignored. Every property with a public getter and setter must have a column.
-
-Column names:
-
-- A column matches a property when the names are equal, or else when they are equal ignoring case. An exact match wins when two properties differ only in case.
-- `[Column("name")]` gives a property another column name.
-- The database's [mapping convention](PROVIDERS.md#naming-conventions) turns property names into column names: `OrderDate` is matched to `ORDER_DATE` for Oracle and DB2, and to `order_date` for PostgreSQL. A name in `[Column]` is used as written.
-- When no column matches that way, the convention's `FromDb` turns the column names back into .NET names, and those are compared with the property names, ignoring case: `ORDER_I_D` still finds `OrderID`.
-
-Values are converted to the property type when they differ: `NULL` becomes `null` for reference types and nullable value types; numbers convert between numeric types (Oracle's `decimal` fits an `int`); text converts to `Guid`, `DateOnly`, `TimeOnly`, `TimeSpan` and `DateTimeOffset`, which SQLite stores as text; enums are read from a number or a name; `DateTime` converts to `DateOnly` and `DateTimeOffset`, `TimeSpan` to `TimeOnly`, and back; anything else goes through `Convert.ChangeType`, with the invariant culture. A `NULL` for a non-nullable value type throws the same `NullReferenceException` as a generated mapper.
-
-Before the first row, the result is [checked](#checking-the-result) as for a generated mapper, with the same `MappingException`: a missing column, or a column whose type is in another category than the property's (text for a `decimal`), is an error, even where `Convert.ChangeType` could convert the value. Columns are matched by the rules above.
-
-### Which properties take part
-
-Only public instance properties take part: a public getter is needed to write a value to the database, a public setter to read one into the object. Indexers, static properties and non-public accessors (`{ get; private set; }`) are skipped, and so are properties marked `[NotMapped]`.
+- **Columns to write** are the properties with a public getter, also when the property has no setter. Mark a property that has no column `[NotMapped]`. Indexers and static properties are skipped.
+- **Reading** uses the generated mapper, with everything above: values, `NULL`, numbers and the check of the result.
+- **Column names** follow the database's [naming convention](PROVIDERS.md#naming-conventions): `OrderDate` is `ORDER_DATE` for Oracle and DB2, and `order_date` for PostgreSQL. A name in `[Column]` is used as written. Where the mapper reads another name than the database has, the `SELECT` gives the column that name (`SELECT order_date AS OrderDate`), so the CRUD helpers do not need `ColumnNamingConvention` on the attribute.
 
 ### Table names and keys
 

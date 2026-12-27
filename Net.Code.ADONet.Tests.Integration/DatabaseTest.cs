@@ -161,7 +161,7 @@ namespace IntegrationTests
             // Microsoft.Data.Sqlite reads every integer as long
             var result = _testHelper.PeopleAsDataTable();
             await Assert.That(result.Rows.OfType<DataRow>().Select(dr => Convert.ToInt32(dr["Id"])).ToArray()).IsEquivalentTo(_people.Select(p => p.Id).ToArray(), CollectionOrdering.Matching);
-            var columnName = _testHelper.GetColumnName<Person>(nameof(Person.OptionalNumber));
+            var columnName = DbTestHelper<T>.GetMappedName<Person>(nameof(Person.OptionalNumber));
             await Assert.That(result.Rows.OfType<DataRow>().Select(dr => dr.IsNull(columnName) ? (int?)null : Convert.ToInt32(dr[columnName])).ToArray()).IsEquivalentTo(_people.Select(p => p.OptionalNumber).ToArray(), CollectionOrdering.Matching);
         }
 

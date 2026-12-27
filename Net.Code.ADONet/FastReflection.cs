@@ -50,44 +50,6 @@ internal sealed class FastReflection<T>
     private FastReflection() { }
     private static readonly Type Type = typeof(FastReflection<T>);
     public static FastReflection<T> Instance = new();
-    public IReadOnlyDictionary<string, Action<T, object?>> GetSettersForType(MappingConvention convention)
-        => _setters.GetOrAddBounded(
-            (typeof(T), convention),
-            d => d.Item1.GetProperties().Where(TypeExtensions.IsWritable).Where(TypeExtensions.IsMapped)
-            .ToDictionary(p => p.GetColumnName(convention), GetSetDelegate)
-        );
-    private readonly ConcurrentDictionary<(Type type, MappingConvention convention), IReadOnlyDictionary<string, Action<T, object?>>> _setters = new();
-    internal int SetterCacheCount => _setters.Count;
-
-    /// <summary>
-    /// Same as <see cref="GetSettersForType"/>, but keyed case-insensitively. When two properties map to column
-    /// names that differ only in case, the first one wins; look up exact matches with GetSettersForType first.
-    /// </summary>
-    public IReadOnlyDictionary<string, Action<T, object?>> GetSettersForTypeIgnoreCase(MappingConvention convention)
-        => _settersIgnoreCase.GetOrAddBounded(
-            (typeof(T), convention),
-            key =>
-            {
-                var result = new Dictionary<string, Action<T, object?>>(StringComparer.OrdinalIgnoreCase);
-                foreach (var setter in GetSettersForType(key.Item2))
-                    result.TryAdd(setter.Key, setter.Value);
-                return result;
-            });
-    private readonly ConcurrentDictionary<(Type type, MappingConvention convention), IReadOnlyDictionary<string, Action<T, object?>>> _settersIgnoreCase = new();
-    private static Action<T, object?> GetSetDelegate(PropertyInfo p)
-    {
-        var method = p.SetMethod!;
-        var genericHelper = Type.GetMethod(nameof(CreateSetterDelegateHelper), BindingFlags.Static | BindingFlags.NonPublic)!;
-        var constructedHelper = genericHelper.MakeGenericMethod(typeof(T), method.GetParameters()[0].ParameterType);
-        return (Action<T, object?>)constructedHelper.Invoke(null, [method])!;
-    }
-
-    private static Action<TTarget, object> CreateSetterDelegateHelper<TTarget, TProperty>(MethodInfo method)
-    {
-        var action = (Action<TTarget, TProperty?>)method.CreateDelegate(typeof(Action<TTarget, TProperty>));
-        return (target, param) => action(target, ConvertTo<TProperty>.From(param));
-    }
-
     public IReadOnlyDictionary<string, Func<T, object?>> GetGettersForType()
         => _getters.GetOrAdd(
             typeof(T),

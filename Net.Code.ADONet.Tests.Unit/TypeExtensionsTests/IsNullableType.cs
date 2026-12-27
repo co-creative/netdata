@@ -1,27 +1,9 @@
 using System;
 
-
 namespace Net.Code.ADONet.Tests.Unit.TypeExtensionsTests
 {
     public class DBNullHelperTests
     {
-        [Test]
-        public async Task IsNullable_ForNullableType_ShouldBeFalse()
-        {
-            await Assert.That(typeof(int?).IsNullableType()).IsTrue();
-        }
-
-        [Test]
-        public async Task IsNullable_ForValueType_ShouldBeFalse()
-        {
-            await Assert.That(typeof(int).IsNullableType()).IsFalse();
-        }
-
-        [Test]
-        public async Task IsNullable_ForReferenceType_ShouldBeFalse()
-        {
-            await Assert.That(typeof(string).IsNullableType()).IsFalse();
-        }
 
         [Test]
         public async Task IsNull_NullObject_ShouldBeTrue()

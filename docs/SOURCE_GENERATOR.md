@@ -99,6 +99,10 @@ The analyzer in the same package also checks constant SQL against the parameters
 
 For SQL Server and PostgreSQL, [`netsql record`](CLI.md#record) writes the type for a query, with the types, nullability and column names of the database.
 
+## Tables
+
+The type also implements `IMapToTable<T>`: its table, key and columns, which the [CRUD helpers](CRUD.md) and [`BulkCopy`](SQL_SERVER.md#bulk-copy) use. [Tables, for the CRUD helpers](MAPPING.md#tables-for-the-crud-helpers) has the rules. A type that is only read, such as the result of a join, never uses it.
+
 ## Trimming and Native AOT
 
 The library is marked AOT-compatible, and the methods that cannot be are annotated with `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]`. In a project with `<PublishAot>true</PublishAot>` or `<PublishTrimmed>true</PublishTrimmed>`, the compiler warns where you use them.
@@ -106,8 +110,9 @@ The library is marked AOT-compatible, and the methods that cannot be are annotat
 | Safe for trimming and AOT | Not safe |
 |---|---|
 | `Sql`, `StoredProcedure`, `WithParameter`, `WithTimeout`, `InTransaction` | `WithParameters(object)` |
-| `AsNonQuery`, `AsScalar`, `AsReader` and their async forms | the [CRUD helpers](CRUD.md) |
-| `AsEnumerable<T>()`, `Single<T>()`, `AsMultiResultSet<...>()` and their async forms | the [SQL Server extras](SQL_SERVER.md) |
+| `AsNonQuery`, `AsScalar`, `AsReader` and their async forms | table-valued parameters ([SQL Server extras](SQL_SERVER.md)) |
+| `AsEnumerable<T>()`, `Single<T>()`, `AsMultiResultSet<...>()` and their async forms | |
+| the [CRUD helpers](CRUD.md), and [`BulkCopy`](SQL_SERVER.md#bulk-copy) as far as SqlClient allows | |
 | `AsEnumerable(Func<IDataRecord, T>)` and the other mapping-function overloads | |
 
 In AOT code, add parameters with `WithParameter` and read rows into generated types.

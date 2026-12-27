@@ -59,7 +59,8 @@ public class Benchmarks
     }
 }
 
-public record Post(long Id, string Text, string CreationDate, string LastChangeDate,
+[MapFromDataRecord]
+public partial record Post(long Id, string Text, string CreationDate, string LastChangeDate,
     long? Counter1,
     long? Counter2,
     long? Counter3,

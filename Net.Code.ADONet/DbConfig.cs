@@ -71,26 +71,26 @@ public class DbConfig(Action<IDbCommand> prepareCommand, MappingConvention mappi
     public static readonly DbConfig Oracle
         = new(
             SetBindByName,
-            new MappingConvention(StringExtensions.ToUpperWithUnderscores, StringExtensions.ToPascalCase, ':')
+            new MappingConvention(StringExtensions.ToUpperWithUnderscores, ':')
             )
         { AllowNarrowingConversions = true };
     /// <summary>IBM DB2: maps PascalCase properties to UPPER_CASE columns, prefix '@'.</summary>
     public static readonly DbConfig DB2
         = new(
             NoOp,
-            new MappingConvention(StringExtensions.ToUpperWithUnderscores, StringExtensions.ToPascalCase, '@')
+            new MappingConvention(StringExtensions.ToUpperWithUnderscores, '@')
             );
     /// <summary>PostgreSQL: maps PascalCase properties to lower_case columns, prefix '@'.</summary>
     public static readonly DbConfig PostGreSQL
         = new(
             NoOp,
-            new MappingConvention(StringExtensions.ToLowerWithUnderscores, StringExtensions.ToPascalCase, '@')
+            new MappingConvention(StringExtensions.ToLowerWithUnderscores, '@')
             );
     /// <summary>Any other provider (SQL Server, MySQL, ...): columns named like the properties, prefix '@'.</summary>
     public static readonly DbConfig Default
         = new(
             NoOp,
-            new MappingConvention(StringExtensions.NoOp, StringExtensions.NoOp, '@')
+            new MappingConvention(StringExtensions.NoOp, '@')
             );
 
     /// <summary>
@@ -101,7 +101,7 @@ public class DbConfig(Action<IDbCommand> prepareCommand, MappingConvention mappi
     public static readonly DbConfig SQLite
         = new(
             NoOp,
-            new MappingConvention(StringExtensions.NoOp, StringExtensions.NoOp, '@')
+            new MappingConvention(StringExtensions.NoOp, '@')
             )
         { CheckColumnTypes = false };
 

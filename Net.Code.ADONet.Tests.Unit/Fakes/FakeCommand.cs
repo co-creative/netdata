@@ -40,7 +40,8 @@ namespace Net.Code.ADONet.Tests.Unit
 
         public override bool DesignTimeVisible { get; set; }
 
-        public void SetResultSet<T>(IEnumerable<T> list) => _dataReader = list.AsDataReader();
+        public void SetResultSet<T>(IEnumerable<T> list) => _dataReader = new EnumerableDataReader<T>(list,
+            [.. typeof(T).GetProperties().Select(p => new TableColumn<T>(p.Name, Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType) { Get = x => p.GetValue(x) })]);
 
         public void SetMultiResultSet<T>(IEnumerable<IEnumerable<T>> list) => _dataReader = list.AsMultiDataReader();
 

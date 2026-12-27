@@ -1,148 +1,100 @@
-using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace Net.Code.ADONet;
 
-/// <summary>The SQL statements the CRUD helpers generate for a type.</summary>
-/// <param name="Insert">INSERT of one row (without database-generated keys).</param>
-/// <param name="Update">UPDATE of one row by its key.</param>
-/// <param name="Delete">DELETE of one row by its key.</param>
-/// <param name="Select">SELECT of one row by its key.</param>
-/// <param name="SelectAll">SELECT of all rows.</param>
-/// <param name="Count">SELECT COUNT(*) of all rows.</param>
+/// <summary>
+/// The statements of the CRUD helpers for one type and mapping convention.
+/// </summary>
+/// <param name="Insert">INSERT statement for one row</param>
+/// <param name="Update">UPDATE statement for one row, by key</param>
+/// <param name="Delete">DELETE statement for one row, by key</param>
+/// <param name="Select">SELECT statement for one row, by key</param>
+/// <param name="SelectAll">SELECT statement for all rows</param>
+/// <param name="Count">SELECT COUNT(*) statement</param>
 public record Query(string Insert, string Update, string Delete, string Select, string SelectAll, string Count);
-internal record DbKey(ValueList<(string name, object value)> values)
-{
-    public DbKey(IEnumerable<(string name, object value)> values) : this([.. values]) { }
-}
-internal class ValueList<T> : List<T>
-{
-    public ValueList() { }
-    public ValueList(IEnumerable<T> values)
-    {
-        base.AddRange(values);
-    }
-    // element-wise equality, so that records containing a ValueList (DbKey) have value semantics
-    public override bool Equals(object? obj)
-        => obj is IEnumerable other && this.Cast<object?>().SequenceEqual(other.Cast<object?>());
-    public override int GetHashCode()
-    {
-        int result = 19;
-        foreach (var v in this)
-            result = HashCode.Combine(result, v?.GetHashCode());
-        return result;
-    }
-}
-[RequiresUnreferencedCode(Trimming.ReflectionMessage)]
-[RequiresDynamicCode(Trimming.DynamicCodeMessage)]
-internal static class QueryFactory<T>
-{
-    struct MyPropertyInfo(PropertyInfo info)
-    {
-        public Type Type { get; } = info.PropertyType;
-        public CustomAttributeData[] CustomAttributes { get; } = info.CustomAttributes.ToArray();
-        public string Name { get; } = info.Name;
-        public bool HasCustomAttribute<TAttribute>(Func<TAttribute, bool> predicate) => info.HasCustomAttribute<TAttribute>(predicate);
-        public string GetColumnName(MappingConvention convention) => info.GetColumnName(convention);
-        public object? GetValue(object obj) => info.GetValue(obj);
-        public override bool Equals(object? obj) => obj is MyPropertyInfo other && ((other.Name, other.Type)).Equals((Name, Type));
-        public override int GetHashCode() => (Name, Type).GetHashCode();
-    }
 
-    static readonly MyPropertyInfo[] Properties = typeof(T).GetProperties().Where(TypeExtensions.IsReadable).Where(TypeExtensions.IsMapped).Select(p => new MyPropertyInfo(p)).ToArray();
-    static readonly MyPropertyInfo[] KeyProperties = GetKeyProperties();
-    static IEnumerable<MyPropertyInfo> DbGenerated => KeyProperties.Where(p => p.HasCustomAttribute<DatabaseGeneratedAttribute>(a => a.DatabaseGeneratedOption != DatabaseGeneratedOption.None));
-    static readonly IEnumerable<MyPropertyInfo> NonKeyProperties = Properties.Except(KeyProperties);
-    static readonly IEnumerable<MyPropertyInfo> InsertProperties = Properties.Except(DbGenerated);
+/// <summary>Writes the statements and the parameters of the CRUD helpers from the generated table mapping of a type.</summary>
+internal static class QueryFactory<T> where T : IMapToTable<T>
+{
+    private static readonly TableMapping<T> Table = T.Table;
+    internal static readonly TableColumn<T>[] WrittenColumns = [.. Table.Columns.Where(c => c.Get is not null)];
+    private static readonly TableColumn<T>[] KeyColumns = [.. WrittenColumns.Where(c => c.IsKey)];
+    private static readonly TableColumn<T>[] NonKeyColumns = [.. WrittenColumns.Where(c => !c.IsKey)];
 
     // the parameters each statement uses: binding parameters that are not used in the statement
     // (e.g. a database-generated key on INSERT) is rejected by some providers (Oracle with BindByName)
-    static readonly string[] InsertParameterNames = InsertProperties.Select(p => p.Name).ToArray();
-    static readonly string[] UpdateParameterNames = NonKeyProperties.Concat(KeyProperties).Select(p => p.Name).ToArray();
-    static readonly string[] DeleteParameterNames = KeyProperties.Select(p => p.Name).ToArray();
+    private static readonly TableColumn<T>[] InsertColumns = [.. WrittenColumns.Where(c => !c.IsGenerated)];
+    private static readonly TableColumn<T>[] UpdateColumns = [.. NonKeyColumns, .. KeyColumns];
 
-    internal static IEnumerable<IEnumerable<(string name, object? value)>> InsertParameters(IEnumerable<T> items) => ParameterSets(items, InsertParameterNames);
-    internal static IEnumerable<IEnumerable<(string name, object? value)>> UpdateParameters(IEnumerable<T> items) => ParameterSets(items, UpdateParameterNames);
-    internal static IEnumerable<IEnumerable<(string name, object? value)>> DeleteParameters(IEnumerable<T> items) => ParameterSets(items, DeleteParameterNames);
+    internal static IEnumerable<IEnumerable<(string name, object? value)>> InsertParameters(IEnumerable<T> items) => ParameterSets(items, InsertColumns);
+    internal static IEnumerable<IEnumerable<(string name, object? value)>> UpdateParameters(IEnumerable<T> items) => ParameterSets(items, UpdateColumns);
+    internal static IEnumerable<IEnumerable<(string name, object? value)>> DeleteParameters(IEnumerable<T> items) => ParameterSets(items, KeyColumns);
 
-    private static IEnumerable<IEnumerable<(string name, object? value)>> ParameterSets(IEnumerable<T> items, string[] names)
+    private static IEnumerable<IEnumerable<(string name, object? value)>> ParameterSets(IEnumerable<T> items, TableColumn<T>[] columns)
+        => items.Select(item => columns.Select(c => (c.Property, TypedNull.Of(c.Get!(item), c.Type))));
+
+    /// <summary>The key parameters for a key value, or for a tuple with the values of a composite key.</summary>
+    internal static (string name, object value)[] ToKey(object key)
     {
-        var getters = FastReflection<T>.Instance.GetGettersForType();
-        var types = Properties.ToDictionary(p => p.Name, p => p.Type);
-        return items.Select(item => names.Select(name => (name, TypedNull.Of(getters[name](item), types[name]))));
-    }
-
-    static MyPropertyInfo[] GetKeyProperties()
-    {
-        var keyProperties = Properties.Where(p => p.CustomAttributes.Any(a => a.AttributeType == typeof(KeyAttribute)));
-        if (!keyProperties.Any())
-            keyProperties = Properties.Where(p => p.Name.Equals("Id", StringComparison.OrdinalIgnoreCase));
-        if (!keyProperties.Any())
-            keyProperties = Properties.Where(p => p.Name.Equals($"{typeof(T).Name}Id", StringComparison.OrdinalIgnoreCase)).ToArray();
-        return keyProperties.ToArray();
-    }
-
-    public static DbKey ToKey(object key)
-    {
-        if (key is null)
-            throw new ArgumentNullException(nameof(key));
-
-        var keyType = key.GetType();
-        var valueProperties = keyType.GetProperties().Where(TypeExtensions.IsReadable).Select(p => new MyPropertyInfo(p)).ToArray();
-
-        return KeyProperties switch
+        ArgumentNullException.ThrowIfNull(key);
+        if (KeyColumns is [var single])
         {
-            _ when KeyProperties.OrderBy(x => x.Name).SequenceEqual(valueProperties.OrderBy(x => x.Name))
-                => new(
-                    (from k in KeyProperties
-                     join p in valueProperties on k.Name equals p.Name
-                     select (k.Name, p.GetValue(key))
-                     )),
-            [{ Type: Type t, Name: string propertyName }] when IsAssignableToKey(t, keyType)
-                => new([(propertyName, key)]),
-            _ => throw new InvalidOperationException(
-                $"Incompatible key value for {typeof(T).Name}. " +
-                $"Expected: {string.Join(",", KeyProperties.Select(k => $"{k.Name} [{TypeName(k.Type)}]"))} " +
-                (KeyProperties.Length == 1 ? "(the key value itself, or an object with that property) " : "(an object with exactly these properties) ") +
-                $"but was: {TypeName(keyType)}" +
-                (valueProperties.Length > 0 ? $" with properties {string.Join(",", valueProperties.Select(k => $"{k.Name} [{TypeName(k.Type)}]"))}" : ""))
-        };
+            if (single.Type.IsInstanceOfType(key))
+                return [(single.Property, key)];
+        }
+        else if (key is ITuple tuple && tuple.Length == KeyColumns.Length)
+        {
+            var values = new (string, object)[KeyColumns.Length];
+            var i = 0;
+            for (; i < values.Length && KeyColumns[i].Type.IsInstanceOfType(tuple[i]); i++)
+                values[i] = (KeyColumns[i].Property, tuple[i]!);
+            if (i == values.Length)
+                return values;
+        }
+        var expected = string.Join(", ", KeyColumns.Select(k => $"{k.Property} [{k.Type.Name}]"));
+        var actual = key is ITuple t
+            ? $"({string.Join(", ", Enumerable.Range(0, t.Length).Select(i => t[i]?.GetType().Name ?? "null"))})"
+            : key.GetType().Name;
+        throw new InvalidOperationException(
+            $"Incompatible key value for {typeof(T).Name}. Expected: {expected} "
+            + (KeyColumns.Length == 1 ? "(the key value itself)" : "(a tuple with these values, in this order)")
+            + $" but was: {actual}");
     }
-
-    private static bool IsAssignableToKey(Type keyPropertyType, Type valueType)
-        => (Nullable.GetUnderlyingType(keyPropertyType) ?? keyPropertyType).IsAssignableFrom(valueType);
-
-    private static string TypeName(Type type)
-        => Nullable.GetUnderlyingType(type) is Type underlying ? $"{underlying.Name}?" : type.Name;
 
     internal static string SELECTALL(MappingConvention convention) => Get(convention).SelectAll;
     internal static string SELECTONE(MappingConvention convention) => WithKey(convention).Select;
     internal static string INSERT(MappingConvention convention) => Get(convention).Insert;
-    internal static string UPDATE(MappingConvention convention) => NonKeyProperties.Any()
+    internal static string UPDATE(MappingConvention convention) => NonKeyColumns.Length > 0
         ? WithKey(convention).Update
         : throw new InvalidOperationException($"{typeof(T).Name} has only key properties, so there is nothing to update.");
     internal static string DELETE(MappingConvention convention) => WithKey(convention).Delete;
+    internal static string COUNT(MappingConvention convention) => Get(convention).Count;
 
-    private static Query WithKey(MappingConvention convention) => KeyProperties.Length > 0
+    private static Query WithKey(MappingConvention convention) => KeyColumns.Length > 0
         ? Get(convention)
         : throw new InvalidOperationException($"{typeof(T).Name} has no key property. Mark a property that has a column [Key], or name it Id or {typeof(T).Name}Id.");
 
-    internal static string COUNT(MappingConvention convention) => Get(convention).Count;
-
-    static readonly ConcurrentDictionary<MappingConvention, Query> cache = new();
+    private static readonly ConcurrentDictionary<MappingConvention, Query> cache = new();
 
     internal static Query Get(MappingConvention convention) => cache.GetOrAddBounded(convention, Create);
     internal static int CacheCount => cache.Count;
+
+    // an explicit name is used as written: the convention is for names derived from .NET names
+    internal static string TableName(MappingConvention convention) => Table.Name ?? convention.ToDb(typeof(T).Name);
+    internal static string ColumnName(TableColumn<T> column, MappingConvention convention) => column.Name ?? convention.ToDb(column.Property);
+
     private static Query Create(MappingConvention convention)
     {
-        var insertColumns = string.Join(", ", InsertProperties.Select(p => p.GetColumnName(convention)));
-        var insertValues = string.Join(", ", InsertProperties.Select(p => $"{convention.Parameter(p.Name)}"));
-        var whereClause = string.Join(" AND ", KeyProperties.Select(p => $"{p.GetColumnName(convention)} = {convention.Parameter(p.Name)}"));
-        var updateColumns = string.Join(", ", NonKeyProperties.Select(p => $"{p.GetColumnName(convention)} = {convention.Parameter(p.Name)}"));
-        var allColumns = string.Join(", ", Properties.Select(p => p.GetColumnName(convention)));
-        var tableName = typeof(T).GetTableName(convention);
+        string Name(TableColumn<T> c) => ColumnName(c, convention);
+        string Assign(TableColumn<T> c) => $"{Name(c)} = {convention.Parameter(c.Property)}";
+
+        var insertColumns = string.Join(", ", InsertColumns.Select(Name));
+        var insertValues = string.Join(", ", InsertColumns.Select(c => convention.Parameter(c.Property)));
+        var whereClause = string.Join(" AND ", KeyColumns.Select(Assign));
+        var updateColumns = string.Join(", ", NonKeyColumns.Select(Assign));
+        var allColumns = string.Join(", ", Table.Columns.Select(Selected));
+        var tableName = TableName(convention);
 
         return new Query(
             $"INSERT INTO {tableName} ({insertColumns}) VALUES ({insertValues})",
@@ -151,6 +103,11 @@ internal static class QueryFactory<T>
             $"SELECT {allColumns} FROM {tableName} WHERE {whereClause}",
             $"SELECT {allColumns} FROM {tableName}",
             $"SELECT COUNT(*) FROM {tableName}");
-    }
 
+        // The mapper looks a column up by the name that ColumnNamingConvention of [MapFromDataRecord] gives it, ignoring
+        // case. Where the database's convention gives another name, the alias makes the two meet.
+        string Selected(TableColumn<T> c) => c.MappedName is null || string.Equals(c.MappedName, Name(c), StringComparison.OrdinalIgnoreCase)
+            ? Name(c)
+            : $"{Name(c)} AS {c.MappedName}";
+    }
 }

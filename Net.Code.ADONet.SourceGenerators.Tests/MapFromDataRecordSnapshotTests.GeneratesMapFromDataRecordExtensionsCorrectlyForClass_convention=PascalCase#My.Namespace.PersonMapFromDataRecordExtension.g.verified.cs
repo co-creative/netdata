@@ -83,9 +83,47 @@ public static partial class PersonMapper
     private static System.NullReferenceException NullValue(IDataRecord record, int ordinal) => new("Column '" + record.GetName(ordinal) + "' is NULL, but the Person member it maps to is a non-nullable value type. Make that member nullable (e.g. int?), or filter or replace NULL in the query.");
 }
 
-partial class Person : global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>
+partial class Person : global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>, global::Net.Code.ADONet.IMapToTable<global::My.Namespace.Person>
 {
     static global::My.Namespace.Person global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>.Map(global::System.Data.IDataRecord record) => global::My.Namespace.PersonMapper.ToPerson(record);
     private static readonly global::Net.Code.ADONet.MappedColumn[] __mappedColumns = new global::Net.Code.ADONet.MappedColumn[] { new("Id", typeof(int), false), new("TheAge", typeof(int), true), new("Float", typeof(float), false), new("NullableFloat", typeof(float), true), new("Double", typeof(double), false), new("NullableDouble", typeof(double), true), new("Short", typeof(short), false), new("NullableShort", typeof(short), true), new("Long", typeof(long), false), new("NullableLong", typeof(long), true), new("Char", typeof(char), false), new("NullableChar", typeof(char), true), new("Byte", typeof(byte), false), new("NullableByte", typeof(byte), true), new("MyGuid", typeof(global::System.Guid), false), new("NullableGuid", typeof(global::System.Guid), true), new("IsGood", typeof(bool), false), new("IsBad", typeof(bool), true), new("BirthDate", typeof(global::System.DateTime), false), new("LastSeen", typeof(global::System.DateTime), true), new("HireDate", typeof(global::System.DateOnly), false), new("ExitDate", typeof(global::System.DateOnly), true), new("StartTime", typeof(global::System.TimeOnly), false), new("EndTime", typeof(global::System.TimeOnly), true), new("Duration", typeof(global::System.TimeSpan), false), new("Pause", typeof(global::System.TimeSpan), true), new("CreatedAt", typeof(global::System.DateTimeOffset), false), new("DeletedAt", typeof(global::System.DateTimeOffset), true), new("Photo", typeof(byte[]), false), new("Thumbnail", typeof(byte[]), true), new("Status", typeof(global::My.Namespace.Status), false), new("PreviousStatus", typeof(global::My.Namespace.Status), true), new("Name", typeof(string), false), new("MiddleName", typeof(string), true) };
     static global::System.Collections.Generic.IReadOnlyList<global::Net.Code.ADONet.MappedColumn> global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>.Columns => __mappedColumns;
+    static global::Net.Code.ADONet.TableMapping<global::My.Namespace.Person> global::Net.Code.ADONet.IMapToTable<global::My.Namespace.Person>.Table => new(new global::Net.Code.ADONet.TableColumn<global::My.Namespace.Person>[]
+    {
+        new("Id", typeof(int)) { MappedName = "Id", IsKey = true, Get = static x => x.Id },
+        new("Age", typeof(int)) { Name = "TheAge", MappedName = "TheAge", Get = static x => x.Age },
+        new("Float", typeof(float)) { MappedName = "Float", Get = static x => x.Float },
+        new("NullableFloat", typeof(float)) { MappedName = "NullableFloat", Get = static x => x.NullableFloat },
+        new("Double", typeof(double)) { MappedName = "Double", Get = static x => x.Double },
+        new("NullableDouble", typeof(double)) { MappedName = "NullableDouble", Get = static x => x.NullableDouble },
+        new("Short", typeof(short)) { MappedName = "Short", Get = static x => x.Short },
+        new("NullableShort", typeof(short)) { MappedName = "NullableShort", Get = static x => x.NullableShort },
+        new("Long", typeof(long)) { MappedName = "Long", Get = static x => x.Long },
+        new("NullableLong", typeof(long)) { MappedName = "NullableLong", Get = static x => x.NullableLong },
+        new("Char", typeof(char)) { MappedName = "Char", Get = static x => x.Char },
+        new("NullableChar", typeof(char)) { MappedName = "NullableChar", Get = static x => x.NullableChar },
+        new("Byte", typeof(byte)) { MappedName = "Byte", Get = static x => x.Byte },
+        new("NullableByte", typeof(byte)) { MappedName = "NullableByte", Get = static x => x.NullableByte },
+        new("MyGuid", typeof(global::System.Guid)) { MappedName = "MyGuid", Get = static x => x.MyGuid },
+        new("NullableGuid", typeof(global::System.Guid)) { MappedName = "NullableGuid", Get = static x => x.NullableGuid },
+        new("IsGood", typeof(bool)) { MappedName = "IsGood", Get = static x => x.IsGood },
+        new("IsBad", typeof(bool)) { MappedName = "IsBad", Get = static x => x.IsBad },
+        new("BirthDate", typeof(global::System.DateTime)) { MappedName = "BirthDate", Get = static x => x.BirthDate },
+        new("LastSeen", typeof(global::System.DateTime)) { MappedName = "LastSeen", Get = static x => x.LastSeen },
+        new("HireDate", typeof(global::System.DateOnly)) { MappedName = "HireDate", Get = static x => x.HireDate },
+        new("ExitDate", typeof(global::System.DateOnly)) { MappedName = "ExitDate", Get = static x => x.ExitDate },
+        new("StartTime", typeof(global::System.TimeOnly)) { MappedName = "StartTime", Get = static x => x.StartTime },
+        new("EndTime", typeof(global::System.TimeOnly)) { MappedName = "EndTime", Get = static x => x.EndTime },
+        new("Duration", typeof(global::System.TimeSpan)) { MappedName = "Duration", Get = static x => x.Duration },
+        new("Pause", typeof(global::System.TimeSpan)) { MappedName = "Pause", Get = static x => x.Pause },
+        new("CreatedAt", typeof(global::System.DateTimeOffset)) { MappedName = "CreatedAt", Get = static x => x.CreatedAt },
+        new("DeletedAt", typeof(global::System.DateTimeOffset)) { MappedName = "DeletedAt", Get = static x => x.DeletedAt },
+        new("Photo", typeof(byte[])) { MappedName = "Photo", Get = static x => x.Photo },
+        new("Thumbnail", typeof(byte[])) { MappedName = "Thumbnail", Get = static x => x.Thumbnail },
+        new("Status", typeof(global::My.Namespace.Status)) { MappedName = "Status", Get = static x => x.Status },
+        new("PreviousStatus", typeof(global::My.Namespace.Status)) { MappedName = "PreviousStatus", Get = static x => x.PreviousStatus },
+        new("Name", typeof(string)) { MappedName = "Name", Get = static x => x.Name },
+        new("MiddleName", typeof(string)) { MappedName = "MiddleName", Get = static x => x.MiddleName },
+    }
+    );
 }

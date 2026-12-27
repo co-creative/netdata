@@ -25,19 +25,18 @@ public enum SmallEnum : byte { A, B }
 [MapFromDataRecord] public partial record DayValue(DayOfWeek V);
 [MapFromDataRecord] public partial record SmallEnumValue(SmallEnum V);
 [MapFromDataRecord] public partial record BoolValue(bool V);
-public class PartlyMapped { public int Id { get; set; } public string? Name { get; set; } [NotMapped] public decimal Share { get; set; } }
-public record PartlyMappedRecord(int Id, [property: NotMapped] decimal Share, string? Name);
-public record BodyNotMapped(int Id, string? Name) { [NotMapped] public int Later { get; set; } [NotMapped] public string Label => Id + Name; }
+[MapFromDataRecord] public partial class PartlyMapped { public int Id { get; set; } public string? Name { get; set; } [NotMapped] public decimal Share { get; set; } }
+[MapFromDataRecord] public partial record PartlyMappedRecord(int Id, [property: NotMapped] decimal Share, string? Name);
+[MapFromDataRecord] public partial record BodyNotMapped(int Id, string? Name) { [NotMapped] public int Later { get; set; } [NotMapped] public string Label => Id + Name; }
 public class VirtualNotMapped { [NotMapped] public virtual int Later { get; set; } }
-public class OverrideNotMapped : VirtualNotMapped { public int Id { get; set; } public override int Later { get; set; } }
-public class NoKey { public string? Name { get; set; } [Key, NotMapped] public int Id { get; set; } }
-[Table("LegacyOrders")]
-public class ExplicitNames { public int Id { get; set; } [Column("CustName")] public string? Customer { get; set; } public decimal UnitPrice { get; set; } }
-public record BoolStored(int Id, bool Flag);
+[MapFromDataRecord] public partial class OverrideNotMapped : VirtualNotMapped { public int Id { get; set; } public override int Later { get; set; } }
+[MapFromDataRecord] public partial class NoKey { public string? Name { get; set; } [Key, NotMapped] public int Id { get; set; } }
+[Table("LegacyOrders"), MapFromDataRecord] public partial class ExplicitNames { public int Id { get; set; } [Column("CustName")] public string? Customer { get; set; } public decimal UnitPrice { get; set; } }
+[MapFromDataRecord] public partial record BoolStored(int Id, bool Flag);
 
-public record TextStored(int Id, Guid Code, DateOnly Day, TimeOnly Clock, TimeSpan Duration, DateTimeOffset Stamp, decimal Price);
-public record KeyOnly([property: Key] int A, [property: Key] int B);
-public record Attachment(int Id, byte[]? Data);
+[MapFromDataRecord] public partial record TextStored(int Id, Guid Code, DateOnly Day, TimeOnly Clock, TimeSpan Duration, DateTimeOffset Stamp, decimal Price);
+[MapFromDataRecord] public partial record KeyOnly([property: Key] int A, [property: Key] int B);
+[MapFromDataRecord] public partial record Attachment(int Id, byte[]? Data);
 
 /// <summary>What testing 8.0.0-preview.2 found, outside transactions and recording.</summary>
 public class Preview2FeedbackTests
@@ -305,7 +304,7 @@ public class Preview2FeedbackTests
         foreach (var (config, price) in new[] { (DbConfig.PostGreSQL, "unit_price"), (DbConfig.Oracle, "UNIT_PRICE") })
         {
             var sql = QueryFactory<ExplicitNames>.Get(config.MappingConvention).SelectAll;
-            await Assert.That(sql).EndsWith($"CustName, {price} FROM LegacyOrders");
+            await Assert.That(sql).EndsWith($"CustName, {price} AS UnitPrice FROM LegacyOrders");
         }
     }
 
