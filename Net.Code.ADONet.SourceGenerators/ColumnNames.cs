@@ -2,6 +2,9 @@ using Microsoft.CodeAnalysis;
 
 namespace Net.Code.ADONet.SourceGenerators
 {
+    // this one, also in netsql, which links this file and sees Net.Code.ADONet.NamingConvention too
+    using NamingConvention = global::NamingConvention;
+
     /// <summary>
     /// The column names a generated mapper looks up. Pure functions of the symbols, shared by the generator
     /// (GetOrdinal calls and IMapFromDataRecord&lt;T&gt;.Columns) and analyzers that check SQL against a mapped type.

@@ -133,6 +133,17 @@ public class MapFromDataRecordColumnsTests
     }
 
     [Test]
+    public async Task ColumnAttribute_WithAQuoteAndABackslash()
+    {
+        var (_, _, columns) = Compile("""
+            [MapFromDataRecord]
+            public partial record Order([property: Column("the \"best\" a\\b")] int Id);
+            """);
+
+        await Assert.That(columns.Single().Name).IsEqualTo("the \"best\" a\\b");
+    }
+
+    [Test]
     public async Task ColumnsAreExplicit_AndDoNotClashWithAMemberOfTheType()
     {
         var (_, type, columns) = Compile("""

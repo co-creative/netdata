@@ -21,6 +21,7 @@ The playground can also open a selected SQLite file as a temporary local copy at
 - `[NotMapped]` on a `required` property no longer makes the generated mapper fail to compile (CS9035); the property gets the default value of its type.
 - `SelectOne` and `SelectAll` read a record with a `[NotMapped]` property in its body.
 - `[NotMapped]` on a virtual property also counts for the properties that override it.
+- A `[Column]` name with a quote or a backslash no longer makes the generated mapper fail to compile.
 - `SelectOne`, `Update` and `Delete` of a type without a key property throw a clear exception instead of sending invalid SQL.
 
 ## 8.0.0-preview.5

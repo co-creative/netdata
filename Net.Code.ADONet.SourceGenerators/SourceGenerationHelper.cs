@@ -10,8 +10,15 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace Net.Code.ADONet.SourceGenerators
 {
+    // this one, also in netsql, which links this file and sees Net.Code.ADONet.NamingConvention too
+    using NamingConvention = global::NamingConvention;
+
+    /// <summary>Writes the source of a mapper.</summary>
     public static class SourceGenerationHelper
     {
+        /// <summary>A C# string literal: a name in [Column] can contain a quote or a backslash.</summary>
+        private static string Literal(string value) => Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(value, quote: true);
+
         internal static SourceCode GenerateExtensionClass(MapperInfo mapper, string mapperName, bool implementInterface = false)
         {
             using var builder = new SourceBuilder()
@@ -30,7 +37,7 @@ namespace Net.Code.ADONet.SourceGenerators
                 .WriteOpeningBracket();
             foreach (var p in mapper.Properties)
             {
-                builder.WriteLine($"var {OrdinalVariable(p)} = record.GetOrdinal(\"{p.ColumnName}\");");
+                builder.WriteLine($"var {OrdinalVariable(p)} = record.GetOrdinal({Literal(p.ColumnName)});");
             }
 
             void WriteRequired()
@@ -96,7 +103,7 @@ namespace Net.Code.ADONet.SourceGenerators
                 }
                 var @interface = $"global::Net.Code.ADONet.IMapFromDataRecord<{mapper.FullName}>";
                 var columns = string.Join(", ", mapper.Properties.Select(p =>
-                    $"new(\"{p.ColumnName}\", typeof({p.ColumnTypeName}), {(p.Nullable ? "true" : "false")})"));
+                    $"new({Literal(p.ColumnName)}, typeof({p.ColumnTypeName}), {(p.Nullable ? "true" : "false")})"));
                 builder.WriteLine($"partial {mapper.Keyword} {mapper.Name} : {@interface}")
                     .WriteOpeningBracket()
                     .WriteLine($"static {mapper.FullName} {@interface}.Map(global::System.Data.IDataRecord record) => {mapper.MapperNamespace}{mapperName}.To{mapper.Name}(record);")
@@ -154,6 +161,11 @@ namespace Net.Code.ADONet.SourceGenerators
         public string? Getter { get; } = GetGetter(UnwrapNullable(symbol.Type));
         public bool Nullable { get; } = symbol.Type.NullableAnnotation is NullableAnnotation.Annotated;
         public bool IsValueType { get; } = symbol.Type.IsValueType;
+
+        /// <summary>The type says that the property is never null; false for a reference type without nullable annotations.</summary>
+        public bool RejectsNull { get; } = symbol.Type.IsValueType
+            ? symbol.Type.OriginalDefinition.SpecialType is not SpecialType.System_Nullable_T
+            : symbol.Type.NullableAnnotation is NullableAnnotation.NotAnnotated;
 
         /// <summary>The property, or the mapped type for a property it inherits: that may be in another assembly.</summary>
         public Location? Location { get; } = (SymbolEqualityComparer.Default.Equals(symbol.ContainingType, mappedType) ? symbol : (ISymbol)mappedType).Locations.FirstOrDefault();

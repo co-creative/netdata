@@ -8,6 +8,7 @@ namespace Net.Code.ADONet.SourceGenerators.Sql;
 /// </summary>
 internal static class SqlLexer
 {
+    /// <param name="sql">the SQL text</param>
     /// <param name="wellFormed">false when a string, quoted identifier or comment is not terminated; the tokens up
     /// to that point are returned.</param>
     public static ImmutableArray<SqlToken> Tokenize(string sql, out bool wellFormed)
