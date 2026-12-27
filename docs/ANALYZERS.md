@@ -11,6 +11,7 @@ The package includes a source generator and an analyzer. They report these diagn
 | [`ADONET005`](#adonet005-mapped-column-is-not-selected) | Warning | The `SELECT` list does not return a column that the target type maps. |
 | [`ADONET006`](#adonet006-type-cannot-be-created-by-a-mapper) | Error | A mapper cannot create the `[MapFromDataRecord]` type, for example a class without a parameterless constructor. |
 | [`ADONET007`](#adonet007-too-few-result-sets) | Warning | `AsMultiResultSet` reads more result sets than the SQL has `SELECT` statements. |
+| [`ADONET008`](#adonet008-key-does-not-match) | Warning | The key passed to `SelectOne` does not match the key of the type. |
 
 ## ADONET001: unsupported property type
 
@@ -59,6 +60,22 @@ public partial class Product(int id) // ADONET006: no constructor without parame
 | A private, protected or file-local type | Make it `public` or `internal`. |
 
 For any of them, you can also read the rows with your own mapping function.
+
+## ADONET008: key does not match
+
+The parameter of `SelectOne` is an `object`, so the compiler accepts any key. This rule compares it with the key of the type:
+
+```csharp fragment
+[MapFromDataRecord]
+public partial record OrderLine([property: Key] int OrderId, [property: Key] int LineNumber, int Quantity);
+
+db.SelectOne<OrderLine>((lineNumber, orderId));                 // ADONET008: the names are in another order
+db.SelectOne<OrderLine>(new { OrderId = 10, LineNumber = 2 });  // ADONET008: an anonymous object
+db.SelectOne<OrderLine>((10, 2L));                              // ADONET008: a long for an int
+db.SelectOne<OrderLine>((orderId, lineNumber));                 // correct
+```
+
+At run time a wrong type or number of values throws `InvalidOperationException`, but values in the wrong order select another row. Fix: pass a [tuple in the order of the key](CRUD.md#the-key-for-selectone). The names in the tuple count only when they are the names of all key properties, ignoring case.
 
 ## SQL checks
 

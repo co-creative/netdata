@@ -19,7 +19,7 @@ public sealed class TableMapping<T>(IReadOnlyList<TableColumn<T>> columns)
     /// <summary>The name in <c>[Table]</c>, used as written; null when the naming convention of the database gives it.</summary>
     public string? Name { get; init; }
 
-    /// <summary>The columns, in the order of the properties.</summary>
+    /// <summary>The columns: first those of a record's constructor parameters, then the properties of a base class before the type's own. The key columns are in the order of the values of a composite key.</summary>
     public IReadOnlyList<TableColumn<T>> Columns { get; } = columns;
 }
 
@@ -44,7 +44,7 @@ public sealed class TableColumn<T>(string property, Type type)
     /// <summary>Whether the column is the key, or a part of it.</summary>
     public bool IsKey { get; init; }
 
-    /// <summary>Whether the database generates the value of this key column, so that it is not inserted.</summary>
+    /// <summary>Whether the database generates the value, so that it is not written.</summary>
     public bool IsGenerated { get; init; }
 
     /// <summary>Reads the property; null when it has no getter, and the column is only read.</summary>

@@ -140,7 +140,7 @@ namespace Net.Code.ADONet.SourceGenerators
                     c.ExplicitName is { } name ? $"Name = {Literal(name)}" : null,
                     c.MappedName is { } mapped ? $"MappedName = {Literal(mapped)}" : null,
                     c.IsKey ? "IsKey = true" : null,
-                    c.IsKey && c.IsGenerated ? "IsGenerated = true" : null,
+                    c.IsGenerated ? "IsGenerated = true" : null,
                     c.HasGetter ? $"Get = static x => x.{Identifier(c.Name)}" : null
                 }.Where(s => s is not null);
                 builder.WriteLine($"new({Literal(c.Name)}, typeof({c.TypeName})) {{ {string.Join(", ", settings)} }},");
@@ -178,6 +178,8 @@ namespace Net.Code.ADONet.SourceGenerators
 
         public string TypeName { get; } = symbol.Type.ToDisplayString();
 
+        public ITypeSymbol Type { get; } = symbol.Type;
+
         /// <summary>The type for IMapFromDataRecord&lt;T&gt;.Columns: fully qualified, without Nullable&lt;T&gt; or a nullable annotation.</summary>
         public string ColumnTypeName { get; } = GetColumnTypeName(symbol.Type);
 
@@ -202,7 +204,7 @@ namespace Net.Code.ADONet.SourceGenerators
             ? "object"
             : UnwrapNullable(type).WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
-        private static ITypeSymbol UnwrapNullable(ITypeSymbol type) => type switch
+        internal static ITypeSymbol UnwrapNullable(ITypeSymbol type) => type switch
         {
             INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T, TypeArguments: [var underlying] } => underlying,
             _ => type
@@ -218,7 +220,7 @@ namespace Net.Code.ADONet.SourceGenerators
             {
                 SpecialType.System_Boolean => "ReadBoolean",
                 SpecialType.System_Byte => "ReadByte",
-                SpecialType.System_Char => nameof(IDataRecord.GetChar),
+                SpecialType.System_Char => "ReadChar",
                 SpecialType.System_DateTime => nameof(IDataRecord.GetDateTime),
                 SpecialType.System_Decimal => "ReadDecimal",
                 SpecialType.System_Double => "ReadDouble",
@@ -244,14 +246,15 @@ namespace Net.Code.ADONet.SourceGenerators
     {
         public string Name { get; } = symbol.Name;
         public string TypeName { get; } = PropertyInfo.GetColumnTypeName(symbol.Type);
+        public ITypeSymbol Type { get; } = PropertyInfo.UnwrapNullable(symbol.Type);
         public string? ExplicitName { get; } = ColumnNames.GetExplicitName(symbol);
         /// <summary>The column the mapper looks up; null when it does not read the property.</summary>
         public string? MappedName { get; } = mappedName;
         public bool HasGetter { get; } = hasGetter;
         public bool IsKey { get; } = isKey;
         /// <summary>[DatabaseGenerated] with another option than None (0).</summary>
-        public bool IsGenerated { get; } = symbol.GetAttributes().Any(a => a.AttributeClass?.Name == "DatabaseGeneratedAttribute"
-            && a.ConstructorArguments is [{ Value: int option }] && option != 0);
+        public bool IsGenerated { get; } = ColumnNames.GetAttribute(symbol, "DatabaseGeneratedAttribute")
+            is { ConstructorArguments: [{ Value: int and not 0 }] };
     }
 
     internal class MapperInfo(ITypeSymbol type)
@@ -437,20 +440,28 @@ namespace Net.Code.ADONet.SourceGenerators
             .Select(a => a.ConstructorArguments is [{ Value: string n }] ? n : null)
             .FirstOrDefault();
 
-        /// <summary>The columns of the type's table: every property that the mapper reads or that has a public getter.</summary>
+        /// <summary>
+        /// The columns of the type's table: every property that the mapper reads or that has a public getter. A record's
+        /// constructor parameters come first, in their order, then the properties of the base class before the type's own.
+        /// This is also the order of the values of a composite key, so it must not change.
+        /// </summary>
         public IReadOnlyList<TableColumnInfo> TableColumns { get; } = GetTableColumns(type);
 
         private static List<TableColumnInfo> GetTableColumns(ITypeSymbol type)
         {
             var mapped = GetProperties(type).ToDictionary(p => p.Name, p => p.ColumnName);
+            var parameters = type.IsRecord && GetConstructor(type) is { } constructor ? constructor.Parameters.Select(p => p.Name).ToList() : [];
             var properties = GetAllProperties(type, withGetOnlyOverrides: true)
                 .Where(IsMapped)
                 // these cannot be boxed
                 .Where(p => p.Type is { IsRefLikeType: false, TypeKind: not (TypeKind.Pointer or TypeKind.FunctionPointer) })
                 .Where(p => mapped.ContainsKey(p.Name) || Getter(p) is { DeclaredAccessibility: Microsoft.CodeAnalysis.Accessibility.Public })
+                .OrderBy(p => parameters.IndexOf(p.Name) is var i and >= 0 ? i : int.MaxValue)
+                .ThenBy(p => Depth(Declaration(p).ContainingType))
+                .ThenBy(p => Declaration(p).ContainingType.GetMembers().OfType<IPropertySymbol>().ToList().FindIndex(m => m.Name == p.Name))
                 .ToList();
             var readable = properties.Where(HasGetter).ToList();
-            var keys = readable.Where(p => p.GetAttributes().Any(a => a.AttributeClass?.Name == "KeyAttribute")).ToList();
+            var keys = readable.Where(p => ColumnNames.GetAttribute(p, "KeyAttribute") is not null).ToList();
             if (keys.Count == 0)
                 keys = readable.Where(p => p.Name.Equals("Id", System.StringComparison.OrdinalIgnoreCase)).ToList();
             if (keys.Count == 0)
@@ -458,6 +469,11 @@ namespace Net.Code.ADONet.SourceGenerators
             return properties
                 .Select(p => new TableColumnInfo(p, mapped.TryGetValue(p.Name, out var name) ? name : null, HasGetter(p), keys.Contains(p, SymbolEqualityComparer.Default)))
                 .ToList();
+
+            // an override keeps the place of the property it overrides
+            static IPropertySymbol Declaration(IPropertySymbol property) => property.OverriddenProperty is { } overridden ? Declaration(overridden) : property;
+
+            static int Depth(ITypeSymbol? t) => t is null ? 0 : 1 + Depth(t.BaseType);
 
             // an override can have only a setter: the getter is then the inherited one
             static IMethodSymbol? Getter(IPropertySymbol property) => property.GetMethod ?? (property.OverriddenProperty is { } overridden ? Getter(overridden) : null);

@@ -161,4 +161,4 @@ The CRUD helpers and `BulkCopy` use the table, key and columns that the generato
 
 - The table is named after the type, with the mapping convention applied, or has the name in `[Table("name")]` as written.
 - The key is the property marked `[Key]` (several for a composite key), or else the property named `Id`, or else `{TypeName}Id`.
-- A key marked `[DatabaseGenerated(DatabaseGeneratedOption.Identity)]` (or `Computed`) is left out of inserts.
+- A property marked `[DatabaseGenerated(DatabaseGeneratedOption.Identity)]` (or `Computed`) is read, but not written.

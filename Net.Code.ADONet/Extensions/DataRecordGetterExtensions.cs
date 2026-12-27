@@ -96,6 +96,14 @@ public static class DataRecordGetterExtensions
             _ => record.GetBoolean(i)
         };
 
+        /// <summary>
+        /// Gets the value of the specified column as a char: from a text column, whose value must be one character. SqlClient
+        /// has no getter for a char.
+        /// </summary>
+        public char ReadChar(int i) => record.GetFieldType(i) != typeof(string) ? record.GetChar(i)
+            : record.GetString(i) is [var single] ? single
+            : throw new FormatException($"The value of column '{record.GetName(i)}' is not exactly one character, so it cannot be read into a char.");
+
         // The type to read a column with, or Empty for the getter of the target type itself.
         private TypeCode Source(int i, Type target)
         {
@@ -115,16 +123,16 @@ public static class DataRecordGetterExtensions
         /// Gets the value of the specified column as a DateOnly. Reads DateOnly columns directly
         /// and converts DateTime columns.
         /// </summary>
-        public DateOnly GetDateOnly(int i) => record.GetFieldType(i) == typeof(DateOnly)
-            ? record.Read<DateOnly>(i)
+        public DateOnly GetDateOnly(int i) => record.GetFieldType(i) == typeof(DateOnly) ? record.Read<DateOnly>(i)
+            : record.IsText(i) ? ConvertTo<DateOnly>.From(record.GetString(i))
             : DateOnly.FromDateTime(record.GetDateTime(i));
 
         /// <summary>
         /// Gets the value of the specified column as a TimeOnly. Reads TimeOnly columns directly
         /// and converts TimeSpan columns.
         /// </summary>
-        public TimeOnly GetTimeOnly(int i) => record.GetFieldType(i) == typeof(TimeOnly)
-            ? record.Read<TimeOnly>(i)
+        public TimeOnly GetTimeOnly(int i) => record.GetFieldType(i) == typeof(TimeOnly) ? record.Read<TimeOnly>(i)
+            : record.IsText(i) ? ConvertTo<TimeOnly>.From(record.GetString(i))
             : TimeOnly.FromTimeSpan(record.Read<TimeSpan>(i));
 
         /// <summary>
@@ -133,6 +141,7 @@ public static class DataRecordGetterExtensions
         /// </summary>
         public TimeSpan GetTimeSpan(int i) =>
             record.GetFieldType(i) == typeof(TimeOnly) ? record.Read<TimeOnly>(i).ToTimeSpan() :
+            record.IsText(i) ? ConvertTo<TimeSpan>.From(record.GetString(i)) :
             record.Read<TimeSpan>(i);
 
         /// <summary>
@@ -140,8 +149,8 @@ public static class DataRecordGetterExtensions
         /// directly and converts DateTime columns with the standard DateTime to DateTimeOffset
         /// conversion: UTC values get offset zero, local and unspecified values the local offset.
         /// </summary>
-        public DateTimeOffset GetDateTimeOffset(int i) => record.GetFieldType(i) == typeof(DateTime)
-            ? new DateTimeOffset(record.GetDateTime(i))
+        public DateTimeOffset GetDateTimeOffset(int i) => record.GetFieldType(i) == typeof(DateTime) ? new DateTimeOffset(record.GetDateTime(i))
+            : record.IsText(i) ? ConvertTo<DateTimeOffset>.From(record.GetString(i))
             : record.Read<DateTimeOffset>(i);
 
         /// <summary>
@@ -157,6 +166,9 @@ public static class DataRecordGetterExtensions
         public TEnum GetEnum<TEnum>(int i) where TEnum : struct, Enum => record.GetFieldType(i) == typeof(string)
             ? Enum.Parse<TEnum>(record.GetString(i), ignoreCase: true)
             : FromInt64<TEnum>(record.ReadAnyInteger(i));
+
+        // A date or time that is stored as text, which only Microsoft.Data.Sqlite converts itself.
+        private bool IsText(int i) => record.GetFieldType(i) == typeof(string) && record.GetType().Namespace != "Microsoft.Data.Sqlite";
 
         // DbDataReader.GetFieldValue<T> is generic, so providers can return the value without boxing;
         // a plain IDataRecord only offers GetValue.

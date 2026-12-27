@@ -6,6 +6,24 @@ The playground includes an opt-in browser storage experiment that saves SQLite s
 
 The playground can also open a selected SQLite file as a temporary local copy at `/finance.db` for snippets. The copy is discarded on reload and does not change the original.
 
+## Unreleased
+
+### Breaking
+
+- The key values for `SelectOne` with a composite key have a fixed order, also when a part of the key is inherited: a record's constructor parameters first, then the properties of a base class before those of the type itself. In preview.7, inherited keys came last. See [the key for SelectOne](CRUD.md#the-key-for-selectone).
+- A property marked `[DatabaseGenerated]` with `Identity` or `Computed` is not written by the CRUD helpers and `BulkCopy`, also when it is not a key.
+
+### Added
+
+- Warning [`ADONET008`](ANALYZERS.md#adonet008-key-does-not-match): the key passed to `SelectOne` does not match the key of the type.
+
+### Fixed
+
+- A generated mapper reads a `char` property on SQL Server. It threw `NotSupportedException`.
+- `DateOnly` and `TimeOnly` parameters are sent correctly with `MySql.Data` and `System.Data.SQLite`. These providers sent text in the culture of the thread, and dropped the seconds of a time. With `System.Data.SQLite` the same goes for `DateTimeOffset` and `char`.
+- A date or time that is stored as text is read into `DateOnly`, `TimeOnly`, `TimeSpan` and `DateTimeOffset` with every provider, not only with `Microsoft.Data.Sqlite`.
+- `[Key]`, `[Column]` and `[DatabaseGenerated]` on a property also count for an override of it, as `[NotMapped]` does.
+
 ## 8.0.0-preview.7
 
 Released 2026-12-27.

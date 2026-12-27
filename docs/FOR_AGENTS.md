@@ -107,7 +107,7 @@ public partial record Product(int Id, string Name, decimal Price);
 6. **Pass the `CancellationToken`** to every async call. It is always the last parameter.
 7. **Use the library's API, not another's.** There is no `Query<T>`, `QueryAsync<T>` or `Execute(sql, parameters)` as in Dapper (`db.Execute(sql)` without parameters does exist), no `dynamic` rows, no `Select` on a command and no `Logger.Log`; the last three no longer exist in 8.0. See [Migrating to 8.0](MIGRATING_TO_8.md).
 8. **For trimming and Native AOT**, add parameters with `WithParameter` and read into generated types. `WithParameters(object)` and table-valued parameters use reflection; the CRUD helpers do not. See [Trimming and Native AOT](SOURCE_GENERATOR.md#trimming-and-native-aot).
-9. **Fix a diagnostic instead of suppressing it.** Suppress ADONET003 to ADONET005 and ADONET007 only where the analyzer is wrong, with a comment that says why.
+9. **Fix a diagnostic instead of suppressing it.** Suppress ADONET003 to ADONET005, ADONET007 and ADONET008 only where the analyzer is wrong, with a comment that says why.
 
 ## Errors and their fixes
 
@@ -123,6 +123,7 @@ At compile time:
 | [ADONET005](ANALYZERS.md#adonet005-mapped-column-is-not-selected) | The `SELECT` list does not return a column that the type maps. | Select the column, or remove the property. |
 | [ADONET006](ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper) | A mapper cannot create the type; the message says why. Often a class without a parameterless constructor. | Make it a positional record, or use a mapping function. |
 | [ADONET007](ANALYZERS.md#adonet007-too-few-result-sets) | `AsMultiResultSet` reads more result sets than the SQL has `SELECT` statements. | Add the missing `SELECT`, or read fewer. |
+| [ADONET008](ANALYZERS.md#adonet008-key-does-not-match) | The key passed to `SelectOne` does not match the key of the type. | Pass the key value, or for a composite key a tuple in the order the message shows. |
 
 At run time:
 

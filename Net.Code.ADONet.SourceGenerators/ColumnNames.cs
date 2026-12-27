@@ -32,9 +32,17 @@ namespace Net.Code.ADONet.SourceGenerators
                 ).SingleOrDefault() ?? NamingConvention.PascalCase;
 
         /// <summary>The name in the <c>[Column]</c> attribute; null when there is none.</summary>
-        internal static string? GetExplicitName(IPropertySymbol property) => property.GetAttributes()
-            .Where(a => a.AttributeClass?.Name == "ColumnAttribute")
-            .Select(a => a.ConstructorArguments is [{ Value: string n }] ? n : null)
-            .FirstOrDefault(n => n is not null);
+        internal static string? GetExplicitName(IPropertySymbol property) =>
+            GetAttribute(property, "ColumnAttribute") is { ConstructorArguments: [{ Value: string name }] } ? name : null;
+
+        /// <summary>The attribute with this name on the property, or else on the property that it overrides.</summary>
+        internal static AttributeData? GetAttribute(IPropertySymbol property, string name)
+        {
+            for (var p = property; p is not null; p = p.OverriddenProperty)
+            {
+                if (p.GetAttributes().FirstOrDefault(a => a.AttributeClass?.Name == name) is { } attribute) return attribute;
+            }
+            return null;
+        }
     }
 }

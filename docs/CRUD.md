@@ -44,7 +44,8 @@ The helpers follow the rules in [Mapping rows to types](MAPPING.md#table-names-a
 
 - The table is the type name, or `[Table("name")]`. The column is the property name, or `[Column("name")]`. The database's [naming convention](PROVIDERS.md#naming-conventions) turns the type and property names into column and table names: `OrderLine` becomes `ORDER_LINE` for Oracle. A name in `[Table]` or `[Column]` is used as written.
 - The key is the property with `[Key]`, else `Id`, else `{TypeName}Id`. With several `[Key]` properties, the key is composite.
-- A key with `[DatabaseGenerated(DatabaseGeneratedOption.Identity)]` is not inserted, so the database can fill it in. The helpers do not read the generated value back.
+- A property with `[DatabaseGenerated(DatabaseGeneratedOption.Identity)]` or `Computed` is not written, so the database can fill it in: an identity key, a computed column, a `rowversion`. `SelectOne` and `SelectAll` read it. The helpers do not read the generated value back after an insert.
+- An override has the attributes of the property it overrides, unless it has its own.
 
 Names are not quoted, so a table or column named after a reserved word (`Order`, `User`) needs `[Table]` or `[Column]` with a name the database accepts, or plain SQL.
 
@@ -63,11 +64,13 @@ The provider counts the rows. On SQL Server with `SET NOCOUNT ON` there is no co
 
 `SelectOne<T>(key)` takes the key value itself when the key is a single property: `db.SelectOne<Product>("PEN")`. The value must have the property's type; pass `42`, not `42L`, for an `int` key.
 
-For a composite key, pass a tuple with the key values, in the order in which the type declares the properties:
+For a composite key, pass a tuple with the key values, in this order: the key properties among a record's constructor parameters, as the constructor has them; then other key properties, those of a base class first, as declared:
 
 ```csharp fragment
 var line = db.SelectOne<OrderLine>((10, 2)); // [Key] int OrderId, [Key] int LineNumber
 ```
+
+Warning [`ADONET008`](ANALYZERS.md#adonet008-key-does-not-match) reports a key with other types, another number of values, or the names of the key properties in another order.
 
 ## Batching
 

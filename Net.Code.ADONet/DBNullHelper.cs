@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Net.Code.ADONet;
 
 /// <summary>Converts between null and <see cref="DBNull"/>.</summary>
@@ -34,6 +36,26 @@ internal static class TypedNull
             parameter.DbType = DbType.Binary;
             value = null;
         }
-        parameter.Value = DBNullHelper.ToDb(value);
+        parameter.Value = DBNullHelper.ToDb(ForProvider(parameter, value));
+    }
+
+    // MySql.Data and System.Data.SQLite do not know DateOnly and TimeOnly, and send the text that ToString gives in the
+    // culture of the thread: '27/12/2026', and a time without its seconds. System.Data.SQLite does the same with a
+    // DateTimeOffset, and sends a char as a number.
+    private static object? ForProvider(IDataParameter parameter, object? value)
+    {
+        if (value is not (DateOnly or TimeOnly or DateTimeOffset or char))
+            return value;
+        return (parameter.GetType().Namespace, value) switch
+        {
+            ("MySql.Data.MySqlClient", DateOnly date) => date.ToDateTime(TimeOnly.MinValue),
+            ("MySql.Data.MySqlClient", TimeOnly time) => time.ToTimeSpan(),
+            // the formats of Microsoft.Data.Sqlite
+            ("System.Data.SQLite", DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ("System.Data.SQLite", TimeOnly time) => time.ToString("HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture),
+            ("System.Data.SQLite", DateTimeOffset moment) => moment.ToString("yyyy-MM-dd HH:mm:ss.FFFFFFFzzz", CultureInfo.InvariantCulture),
+            ("System.Data.SQLite", char character) => character.ToString(),
+            _ => value
+        };
     }
 }

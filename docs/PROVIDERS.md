@@ -43,6 +43,14 @@ var orders = db.Sql("SELECT * FROM ORDERS WHERE CUSTOMER_ID = :customerId")
 
 Because the hook sets a provider property, the CRUD helpers do not use `DbBatch` with Oracle.
 
+## Parameter types
+
+A parameter value goes to the provider as it is, and the provider chooses the database type. Not every provider accepts every .NET type that a mapper reads:
+
+- **PostgreSQL**: Npgsql sends an enum only when it is mapped to a PostgreSQL enum type (`NpgsqlDataSourceBuilder.MapEnum`). For an `integer` column, pass the number, or use a number for the property.
+- **MySQL**: `MySql.Data` sends a `Guid` as text, which fits a `CHAR(36)` column and not `BINARY(16)`, unless the connection string has `OldGuids=true`. MySQL does not store the offset of a `DateTimeOffset`: use UTC and a `DateTime`.
+- `MySql.Data` and `System.Data.SQLite` do not know `DateOnly` and `TimeOnly`. The library sends MySQL a `DateTime` and a `TimeSpan` instead, and SQLite text in the same format as `Microsoft.Data.Sqlite`.
+
 ## Your own configuration
 
 Set `AllowNarrowingConversions = true` for a provider that, like Oracle, does not report useful numeric types; see [Numbers](MAPPING.md#numbers).

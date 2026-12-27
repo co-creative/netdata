@@ -233,7 +233,7 @@ public class Preview2FeedbackTests
     {
         using var db = Sqlite("CREATE TABLE KeyOnly (A INTEGER, B INTEGER)");
         var e = await Assert.That(() => db.Update([new KeyOnly(1, 2)])).ThrowsExactly<InvalidOperationException>();
-        await Assert.That(e!.Message).Contains("only key properties");
+        await Assert.That(e!.Message).Contains("has no property to update");
         db.Insert([new KeyOnly(1, 2)]);
         await Assert.That(db.Count<KeyOnly>()).IsEqualTo(1);
     }

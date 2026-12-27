@@ -42,6 +42,20 @@ public partial record KeyedLine([property: Key] int OrderId, [property: Key, Dat
 [MapFromDataRecord(ColumnNamingConvention = NamingConvention.lowercase)]
 public partial record LowerCaseOrder(int OrderId, decimal UnitPrice, [property: Column("LegacyName")] string Name);
 
+public record TenantBase([property: Key] int TenantId);
+[MapFromDataRecord] public partial record TenantRow(int TenantId, [property: Key] int Id, string Name) : TenantBase(TenantId);
+
+public class TenantEntity { [Key] public int TenantId { get; set; } [Column("title")] public virtual string Name { get; set; } = ""; }
+[MapFromDataRecord]
+public partial class TenantItem : TenantEntity
+{
+    [Key] public int Id { get; set; }
+    public override string Name { get; set; } = "";
+    [DatabaseGenerated(DatabaseGeneratedOption.Computed)] public int Twice { get; set; }
+}
+
+[MapFromDataRecord] public partial record Letters(int Id, char Letter, char? Other);
+
 /// <summary>The table metadata that the generator writes, and the statements the CRUD helpers make from it.</summary>
 public class TableMappingTests
 {
@@ -51,7 +65,7 @@ public class TableMappingTests
     [Test]
     public async Task Every_property_with_a_public_getter_or_a_mapped_setter_is_a_column()
         => await Assert.That(Describe<Shape>()).IsEqualTo(
-            "Kind String = ShapeKind; Side Double; Area Double unread; Version Int32 unread; Secret String unwritten; class String; Id Int32 key");
+            "Id Int32 key; Kind String = ShapeKind; Side Double; Area Double unread; Version Int32 unread; Secret String unwritten; class String");
 
     [Test]
     public async Task Keys_generated_keys_and_the_table_name()
@@ -87,6 +101,37 @@ public class TableMappingTests
             await Assert.That(db.Update([new KeyByTypeName(1, 3)])).IsEqualTo(1);
             await Assert.That(await db.SelectOneAsync<KeyByTypeName>(1)).IsEqualTo(new KeyByTypeName(1, 3));
         }
+    }
+
+    [Test]
+    public async Task An_inherited_key_comes_in_constructor_order_or_before_the_keys_of_the_type_itself()
+    {
+        await Assert.That(Describe<TenantRow>()).IsEqualTo("TenantId Int32 key; Id Int32 key; Name String");
+        await Assert.That(Describe<TenantItem>()).IsEqualTo("TenantId Int32 key; Name String = title; Id Int32 key; Twice Int32 generated");
+        using var db = new Db("Data Source=:memory:", SqliteFactory.Instance);
+        db.Execute("CREATE TABLE TenantRow (TenantId INTEGER, Id INTEGER, Name TEXT)");
+        db.Insert([new TenantRow(1, 2, "a"), new TenantRow(2, 1, "b")]);
+        await Assert.That(db.SelectOne<TenantRow>((1, 2))).IsEqualTo(new TenantRow(1, 2, "a"));
+    }
+
+    [Test]
+    public async Task A_generated_column_is_read_but_not_written()
+    {
+        using var db = new Db("Data Source=:memory:", SqliteFactory.Instance);
+        db.Execute("CREATE TABLE TenantItem (TenantId INTEGER, Id INTEGER, title TEXT, Twice INTEGER GENERATED ALWAYS AS (Id * 2))");
+        db.Insert([new TenantItem { TenantId = 1, Id = 2, Name = "a" }]);
+        await Assert.That(db.Update([new TenantItem { TenantId = 1, Id = 2, Name = "b" }])).IsEqualTo(1);
+        var item = db.SelectOne<TenantItem>((1, 2))!;
+        await Assert.That((item.Name, item.Twice)).IsEqualTo(("b", 4));
+        await Assert.That(string.Join(",", QueryFactory<TenantItem>.WrittenColumns.Select(c => c.Property))).IsEqualTo("TenantId,Name,Id");
+    }
+
+    [Test]
+    public async Task A_char_is_read_from_text_of_one_character()
+    {
+        using var db = new Db("Data Source=:memory:", SqliteFactory.Instance);
+        await Assert.That(db.Sql("SELECT 1 AS Id, 'x' AS Letter, NULL AS Other").Single<Letters>()).IsEqualTo(new Letters(1, 'x', null));
+        await Assert.That(() => db.Sql("SELECT 1 AS Id, 'xy' AS Letter, NULL AS Other").Single<Letters>()).ThrowsExactly<FormatException>();
     }
 
     [Test]

@@ -12,3 +12,4 @@ ADONET004 | Net.Code.ADONet.Sql | Warning | SqlLiteralAnalyzer: supplied paramet
 ADONET005 | Net.Code.ADONet.Sql | Warning | SqlLiteralAnalyzer: mapped column is not in the SELECT list
 ADONET006 | Net.Code.ADONet | Error | MappingGenerator: record cannot be created through its constructor
 ADONET007 | Net.Code.ADONet.Sql | Warning | SqlLiteralAnalyzer: SQL returns fewer result sets than are read
+ADONET008 | Net.Code.ADONet | Warning | KeyAnalyzer: key does not match the key of the type

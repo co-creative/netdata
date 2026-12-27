@@ -510,12 +510,12 @@ public class SqlLiteralAnalyzerTests
         public static ImmutableArray<Diagnostic> Analyze(Compilation compilation)
         {
             var diagnostics = compilation
-                .WithAnalyzers([new SqlLiteralAnalyzer()])
+                .WithAnalyzers([new SqlLiteralAnalyzer(), new KeyAnalyzer()])
                 .GetAllDiagnosticsAsync().GetAwaiter().GetResult();
             // AD0001: the analyzer threw
             if (diagnostics.FirstOrDefault(d => d.Id == "AD0001") is { } thrown)
                 Assert.Fail(thrown.ToString());
-            return [.. diagnostics.Where(d => d.Id is "ADONET003" or "ADONET004" or "ADONET005" or "ADONET007").OrderBy(d => d.Location.SourceSpan.Start)];
+            return [.. diagnostics.Where(d => d.Id is "ADONET003" or "ADONET004" or "ADONET005" or "ADONET007" or "ADONET008").OrderBy(d => d.Location.SourceSpan.Start)];
         }
     }
 }

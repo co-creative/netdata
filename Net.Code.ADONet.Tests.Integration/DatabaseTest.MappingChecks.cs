@@ -14,7 +14,7 @@ namespace Net.Code.ADONet.Tests.Integration.Data
     /// <summary>
     /// One nullable property per supported type, with one-word names, so that every naming convention finds them.
     /// </summary>
-    [MapFromDataRecord]
+    [MapFromDataRecord, System.ComponentModel.DataAnnotations.Schema.Table("MappingCheck")]
     public partial record MappingCheck(
         int Id, long? Quantity, short? Small, decimal? Price, double? Ratio, bool? Flag, string? Name,
         DateTime? Created, Guid? Code, byte[]? Data, CheckStatus? Status,
@@ -87,6 +87,55 @@ namespace IntegrationTests
                 await Assert.That(row.Id).IsEqualTo(1);
                 await Assert.That(row.Price).IsNull();
             });
+        }
+
+        /// <summary>One value at a time, so that a failure names the type.</summary>
+        [Test]
+        public async Task A_value_of_every_supported_type_survives_a_round_trip()
+        {
+            await WithMappingCheckTable(async (db, _) =>
+            {
+                var empty = new MappingCheck(2, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                var day = new DateTime(2026, 12, 27, 13, 14, 15);
+                MappingCheck[] rows =
+                [
+                    empty with { Quantity = 5_000_000_000 }, empty with { Small = 12 }, empty with { Price = 12.5m }, empty with { Ratio = 0.5 },
+                    empty with { Flag = true }, empty with { Name = "x" }, empty with { Created = day }, empty with { Code = new Guid("11112222-3333-4444-5555-666677778888") },
+                    empty with { Data = [1, 2] }, empty with { Status = CheckStatus.Inactive }, empty with { Tiny = 200 }, empty with { Single = 0.5f },
+                    empty with { Letter = 'x' }, empty with { Stamp = new DateTimeOffset(day, TimeSpan.Zero) }, empty with { Day = new DateOnly(2026, 12, 27) },
+                    empty with { Clock = new TimeOnly(13, 14, 15) }, empty with { Duration = new TimeSpan(1, 2, 3) },
+                ];
+                var problems = new System.Collections.Generic.List<string>();
+                // what the provider itself does not do; see docs/PROVIDERS.md
+                Func<MappingCheck, bool> supported = _testHelper.Target switch
+                {
+                    PostgreSqlDb => row => row.Status is null,
+                    MySqlDb => row => row.Code is null && row.Stamp is null,
+                    _ => _ => true
+                };
+                foreach (var row in rows.Where(supported))
+                {
+                    try
+                    {
+                        db.Insert([row]);
+                        var read = db.SelectOne<MappingCheck>(2)!;
+                        if (read with { Data = null } != row with { Data = null } || !(read.Data ?? []).SequenceEqual(row.Data ?? [])) problems.Add($"{Text(row)} is read as {Text(read)}");
+                    }
+                    catch (Exception e)
+                    {
+                        problems.Add($"{Text(row)}: {e.GetType().Name}: {e.Message}");
+                    }
+                    db.Execute("DELETE FROM MappingCheck WHERE Id = 2");
+                }
+                // the assertion shortens its message
+                foreach (var problem in problems) Console.WriteLine($"{_testHelper.Target.Name}: {problem}");
+                await Assert.That(problems).IsEmpty();
+            });
+
+            // only the property that has a value
+            static string Text(MappingCheck row) => string.Join(", ", row.GetType().GetProperties()
+                .Where(p => p.Name != "Id" && p.GetValue(row) is not null)
+                .Select(p => $"{p.Name} {(p.GetValue(row) is byte[] b ? Convert.ToHexString(b) : p.GetValue(row))}"));
         }
 
         [Test]
