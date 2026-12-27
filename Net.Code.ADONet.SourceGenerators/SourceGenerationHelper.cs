@@ -37,7 +37,7 @@ namespace Net.Code.ADONet.SourceGenerators
             {
                 builder.Write($"return new {mapper.FullName} (");
 
-                builder.Write(string.Join(",", mapper.Properties.Where(p => p.IsConstructorParameter).Select(p => GetValueExpression(p, mapper))));
+                builder.Write(string.Join(",", mapper.ConstructorArguments.Select(a => a.Property is { } p ? GetValueExpression(p, mapper) : $"default({a.TypeName})!")));
 
                 var initialized = mapper.Properties.Where(p => !p.IsConstructorParameter).ToList();
                 if (initialized.Count == 0)
@@ -333,10 +333,21 @@ namespace Net.Code.ADONet.SourceGenerators
                 ? constructor.Parameters.Select(pa => all.First(pr => pr.Name == pa.Name)).ToList()
                 : [];
             return [
-                .. parameters.Select(p => new PropertyInfo(p, convention, type, true)),
-                .. all.Where(p => IsSettable(p, type) && parameters.All(pa => pa.Name != p.Name)).Select(p => new PropertyInfo(p, convention, type, false))
+                .. parameters.Where(IsMapped).Select(p => new PropertyInfo(p, convention, type, true)),
+                .. all.Where(p => IsSettable(p, type) && IsMapped(p) && parameters.All(pa => pa.Name != p.Name)).Select(p => new PropertyInfo(p, convention, type, false))
             ];
         }
+
+        private static bool IsMapped(IPropertySymbol property) => !property.GetAttributes().Any(a => a.AttributeClass is
+        {
+            Name: "NotMappedAttribute",
+            ContainingNamespace: var ns
+        } && ns.ToDisplayString() == "System.ComponentModel.DataAnnotations.Schema");
+
+        /// <summary>The arguments for a record's constructor. A [NotMapped] property has none: it gets the default of its type.</summary>
+        public IReadOnlyList<(PropertyInfo? Property, string TypeName)> ConstructorArguments => type.IsRecord && GetConstructor(type) is { } constructor
+            ? constructor.Parameters.Select(pa => ((PropertyInfo?)Properties.FirstOrDefault(p => p.IsConstructorParameter && p.Name == pa.Name), pa.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))).ToList()
+            : [];
 
         /// <summary>The mapped properties: a record's constructor parameters, in their order, then the properties to set.</summary>
         public IReadOnlyList<PropertyInfo> Properties { get; } = GetProperties(type);

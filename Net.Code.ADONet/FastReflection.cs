@@ -53,7 +53,7 @@ internal sealed class FastReflection<T>
     public IReadOnlyDictionary<string, Action<T, object?>> GetSettersForType(MappingConvention convention)
         => _setters.GetOrAddBounded(
             (typeof(T), convention),
-            d => d.Item1.GetProperties().Where(TypeExtensions.IsWritable)
+            d => d.Item1.GetProperties().Where(TypeExtensions.IsWritable).Where(TypeExtensions.IsMapped)
             .ToDictionary(p => p.GetColumnName(convention), GetSetDelegate)
         );
     private readonly ConcurrentDictionary<(Type type, MappingConvention convention), IReadOnlyDictionary<string, Action<T, object?>>> _setters = new();

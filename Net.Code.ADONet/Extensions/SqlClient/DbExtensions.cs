@@ -151,7 +151,7 @@ public static class DbExtensions
         // by default, SqlBulkCopy assumes columns in the database 
         // are in same order as the columns of the source data reader
         // => add explicit column mappings by name
-        foreach (var p in typeof(T).GetProperties().Where(TypeExtensions.IsReadable))
+        foreach (var p in typeof(T).GetProperties().Where(TypeExtensions.IsReadable).Where(TypeExtensions.IsMapped))
         {
             bcp.ColumnMappings.Add(p.Name, p.GetColumnName(db.MappingConvention));
         }

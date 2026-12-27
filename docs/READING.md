@@ -89,7 +89,7 @@ Console.WriteLine(pairs.First()); // [1, Jane]
 
 A generated mapper is such a function too: `AsEnumerable(PersonMapper.ToPerson)` does the same as `AsEnumerable<Person>()`.
 
-`IDataRecord` has getters for the common types. The library adds a few that it lacks, or that providers implement differently: `GetDateOnly`, `GetTimeOnly`, `GetTimeSpan`, `GetDateTimeOffset`, `GetByteArray` and `GetEnum<TEnum>`. Each accepts the representations providers actually return: `GetDateOnly` reads both a `DateOnly` (Npgsql 10) and a `DateTime` (most others). `Get<T>(name)` reads a column by name, converts it to `T` and turns `NULL` into `null`.
+`IDataRecord` has getters for the common types. The library adds a few that it lacks, or that providers implement differently: `GetDateOnly`, `GetTimeOnly`, `GetTimeSpan`, `GetDateTimeOffset`, `GetByteArray` and `GetEnum<TEnum>`. Each accepts the representations providers actually return: `GetDateOnly` reads both a `DateOnly` (Npgsql 10) and a `DateTime` (most others). `Get<T>(name)` and `Get<T>(position)` read a column as any of these types, convert the value to `T` and turn `NULL` into `null`; for a `T` that cannot be `null`, `NULL` throws.
 
 ## Multiple result sets
 

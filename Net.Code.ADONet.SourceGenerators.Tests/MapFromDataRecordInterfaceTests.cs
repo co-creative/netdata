@@ -301,6 +301,33 @@ public class MapFromDataRecordInterfaceTests
     }
 
     [Test]
+    [Arguments("public partial class Person { public int Id { get; set; } public string Name { get; set; } = \"\"; [NotMapped] public decimal Share { get; set; } [NotMapped] public System.Collections.Generic.List<int>? Tags { get; set; } }")]
+    [Arguments("public partial record Person(int Id, string Name) { [NotMapped] public decimal Share { get; set; } }")]
+    [Arguments("public partial record Person(int Id, [property: NotMapped] decimal Share, string Name, [property: NotMapped] string? Tags = null);")]
+    [Arguments("public partial class Person : Base { public string Name { get; set; } = \"\"; }")]
+    public async Task NotMappedProperty_NeedsNoColumn(string declaration)
+    {
+        var (assembly, diagnostics) = Generated.Compile($$"""
+            using System.ComponentModel.DataAnnotations.Schema;
+            using Net.Code.ADONet;
+            namespace My.Namespace;
+
+            public class Base { public int Id { get; set; } [NotMapped] public decimal Share { get; set; } }
+
+            [MapFromDataRecord]
+            {{declaration}}
+
+            {{Reader}}
+            """);
+        await Assert.That(diagnostics).IsEmpty();
+        var person = assembly.GetType("My.Namespace.Person", throwOnError: true)!;
+        var item = Generated.Read(assembly, person, Row(7, "Alice"));
+        await Assert.That(person.GetProperty("Id")!.GetValue(item)).IsEqualTo(7);
+        await Assert.That(person.GetProperty("Name")!.GetValue(item)).IsEqualTo("Alice");
+        await Assert.That(person.GetProperty("Share")!.GetValue(item)).IsEqualTo(0m);
+    }
+
+    [Test]
     public async Task PrivateNestedType_Reports_ADONET006()
     {
         var (result, compilation) = Generated.Run("""

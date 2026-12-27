@@ -29,6 +29,8 @@ it is picked up. Remove an entry when its change is created.
   `WithParameter`, remove an unused one.
 - **Opt-in failure on extra columns** in the `strict-mapping-errors` check, for code that wants to forbid
   `SELECT *`.
+- **A warning for too few `SELECT` statements.** `AsMultiResultSet<A, B>()` on constant SQL with one `SELECT` always throws at
+  run time; the analyzer could say so.
 - **Agent rule files for other tools** (Copilot instructions, Cursor rules) generated from `docs/FOR_AGENTS.md`, if
   `llms.txt` turns out not to be enough.
 

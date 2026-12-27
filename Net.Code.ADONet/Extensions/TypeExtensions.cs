@@ -32,6 +32,9 @@ internal static class TypeExtensions
     internal static bool IsWritable(PropertyInfo p)
         => p.SetMethod is { IsPublic: true, IsStatic: false } && p.GetIndexParameters().Length == 0;
 
+    /// <summary>Not marked [NotMapped]: the property has a column.</summary>
+    internal static bool IsMapped(PropertyInfo p) => !p.IsDefined(typeof(NotMappedAttribute), inherit: true);
+
     extension(PropertyInfo property)
     {
         public string GetColumnName(MappingConvention convention)

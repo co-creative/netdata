@@ -2,6 +2,7 @@
 
 using System;
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Data;
 using System.Data.Common;
 using System.Globalization;
@@ -24,6 +25,8 @@ public enum SmallEnum : byte { A, B }
 [MapFromDataRecord] public partial record DayValue(DayOfWeek V);
 [MapFromDataRecord] public partial record SmallEnumValue(SmallEnum V);
 [MapFromDataRecord] public partial record BoolValue(bool V);
+public class PartlyMapped { public int Id { get; set; } public string? Name { get; set; } [NotMapped] public decimal Share { get; set; } }
+public record PartlyMappedRecord(int Id, [property: NotMapped] decimal Share, string? Name);
 public record BoolStored(int Id, bool Flag);
 
 public record TextStored(int Id, Guid Code, DateOnly Day, TimeOnly Clock, TimeSpan Duration, DateTimeOffset Stamp, decimal Price);
@@ -256,6 +259,19 @@ public class Preview2FeedbackTests
         var parameters = connection is FakeBatchConnection b ? b.Batches[0].BatchCommands[0].Parameters : connection.Commands[0].Parameters;
         await Assert.That(parameters["Data"].DbType).IsEqualTo(DbType.Binary);
         await Assert.That(parameters["Data"].Value).IsEqualTo(DBNull.Value);
+    }
+
+    [Test]
+    public async Task Crud_leaves_out_a_NotMapped_property()
+    {
+        using var db = Sqlite("CREATE TABLE PartlyMapped (Id INTEGER, Name TEXT); CREATE TABLE PartlyMappedRecord (Id INTEGER, Name TEXT)");
+        db.Insert([new PartlyMapped { Id = 1, Name = "a", Share = 5 }]);
+        await Assert.That(db.Update([new PartlyMapped { Id = 1, Name = "b", Share = 5 }])).IsEqualTo(1);
+        var item = db.SelectOne<PartlyMapped>(1)!;
+        await Assert.That((item.Name, item.Share)).IsEqualTo(("b", 0m));
+
+        db.Insert([new PartlyMappedRecord(1, 5, "a")]);
+        await Assert.That(db.SelectAll<PartlyMappedRecord>().Single()).IsEqualTo(new PartlyMappedRecord(1, 0, "a"));
     }
 
     // ---- result sets

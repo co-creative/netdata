@@ -1,6 +1,8 @@
 # Migrating to 8.0
 
-Version 8.0 removes the `dynamic` read API and the reflection behind `AsEnumerable<T>()`, and keeps one async method per operation. This page lists each removed or changed member and what to write instead. The [release notes](RELEASE_NOTES.md#800-preview2) list the same changes.
+Version 8.0 removes the `dynamic` read API and the reflection behind `AsEnumerable<T>()`, and keeps one async method per operation. This page lists each removed or changed member and what to write instead. The [release notes](RELEASE_NOTES.md) of the 8.0.0 previews give more background.
+
+If you have classes that implement `IDb`, add the [new members](#new-idb-member-startrecording) to those first: until they compile, the compiler does not report the other errors.
 
 ## Target framework
 
@@ -46,7 +48,7 @@ var people = db.Sql("SELECT Id, Name FROM Person").AsEnumerable(r => new Person(
 Check these differences when you switch a type to a generated mapper:
 
 - The column naming convention comes from `[MapFromDataRecord(ColumnNamingConvention = ...)]`, not from the `Db`. For Oracle and DB2 set `NamingConvention.UPPERCASE`, for PostgreSQL `NamingConvention.lowercase`; see [Column names](SOURCE_GENERATOR.md#column-names).
-- A class gets every property from a column, so every property needs a column in the query. The reflection mapping skipped properties without a column.
+- A class gets every property from a column, so every property needs a column in the query. The reflection mapping skipped properties without a column. Mark a property that is never a column, such as one your code computes later, `[NotMapped]` (from `System.ComponentModel.DataAnnotations.Schema`).
 - Inherited properties are mapped, so they need a column too. Computed and get-only properties are not mapped, as before.
 - A class needs a constructor without parameters; other types that a mapper cannot create are error [`ADONET006`](ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper).
 - A numeric column must always fit the property: a `bigint` column no longer reads into an `int` property, nor a `decimal` column into a `double`. Use a wider property or a `CAST`; [Numbers](MAPPING.md#numbers) has the table. `COUNT(*)` is a `bigint` on PostgreSQL and MySQL. Oracle is exempt.
@@ -79,6 +81,8 @@ A type from a package or another project cannot be made `partial` here. Read it 
 
 ## Removed members
 
+The compiler reports a removed overload in terms of the ones that are left: **CS0411**, "The type arguments ... cannot be inferred from the usage", for `AsEnumerable()` and `AsMultiResultSet()` without type arguments; **CS1936**, "Could not find an implementation of the query pattern", for `from r in db.Sql(...)`; and **CS1061**, "'IDataRecord' does not contain a definition for 'Name'", for a property of a `dynamic` row.
+
 | 7.x | 8.0 |
 |---|---|
 | `AsEnumerable()` (rows as `dynamic`) | `AsEnumerable<T>()` with a generated type, or `AsEnumerable(r => ...)` |
@@ -91,12 +95,23 @@ A type from a package or another project cannot be made `partial` here. Read it 
 
 An untyped lambda now binds to `Func<IDataRecord, T>`. Code that read columns as properties of a `dynamic` row, `d => d.Name`, does not compile; read the column by name or position instead:
 
-```csharp fragment
-// 7.x
-var names = db.Sql("SELECT Name FROM Person").AsEnumerable(d => (string)d.Name);
+```csharp
+using Microsoft.Data.Sqlite;
+using Net.Code.ADONet;
 
-// 8.0
-var names = db.Sql("SELECT Name FROM Person").AsEnumerable(r => r.Get<string>("Name"));
+using var db = new Db("Data Source=:memory:", SqliteFactory.Instance);
+db.Execute("CREATE TABLE Person (Name TEXT, Age INTEGER); INSERT INTO Person VALUES ('Jane', 42), ('John', NULL)");
+
+// 7.x: .AsEnumerable(d => $"{d.Name}: {d.Age ?? "unknown"}")
+var people = db.Sql("SELECT Name, Age FROM Person ORDER BY Name")
+    .AsEnumerable(r => $"{r.Get<string>("Name")}: {r.Get<int?>("Age")?.ToString() ?? "unknown"}");
+
+foreach (var person in people)
+{
+    Console.WriteLine(person);
+}
+// Jane: 42
+// John: unknown
 ```
 
 `r.Get<T>(name)` converts the value to `T` and turns `NULL` into `null`, as the `dynamic` row did.
@@ -123,6 +138,8 @@ Calls compile unchanged, but code compiled against 7.x must be recompiled: the o
 ## New in 8.0
 
 - `IMapFromDataRecord<T>`, implemented by the generator for `partial` `[MapFromDataRecord]` types, with the columns each type reads.
+- `Get<T>(name)` and `Get<T>(position)` on `IDataRecord`, for mapping functions.
+- `[NotMapped]` leaves a property out, in generated mappers and in the CRUD helpers.
 - `MappingException`, thrown before the first row when the result does not match the type.
 - `DbConfig.SQLite` and `DbConfig.CheckColumnTypes`.
 - `AsMultiResultSetAsync<T1, ...>()`, and `AsMultiResultSet` and `AsMultiResultSetAsync` overloads that take one mapping function per result set.

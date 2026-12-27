@@ -6,6 +6,17 @@ The playground includes an opt-in browser storage experiment that saves SQLite s
 
 The playground can also open a selected SQLite file as a temporary local copy at `/finance.db` for snippets. The copy is discarded on reload and does not change the original.
 
+## Unreleased
+
+### Breaking
+
+- **`[NotMapped]` leaves a property out**, in generated mappers, the CRUD helpers and `BulkCopy`, which ignored the attribute. Remove it from a property that does have a column.
+
+### Fixed
+
+- `Get<T>(name)` and `Get<T>(position)` on `IDataRecord`, which the documentation recommends in mapping functions, are public. They were internal, so the example in the migration guide did not compile.
+- The [migration guide](MIGRATING_TO_8.md) names the compiler errors for the removed members, and says what to do with a property that is not a column.
+
 ## 8.0.0-preview.4
 
 Released 2026-12-27.

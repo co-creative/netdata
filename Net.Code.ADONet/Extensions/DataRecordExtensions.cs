@@ -2,7 +2,10 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Net.Code.ADONet;
 
-internal static class DataRecordExtensions
+/// <summary>
+/// Reads a column of a data record as any type, for mapping functions: <c>AsEnumerable(r => r.Get&lt;string>("Name"))</c>.
+/// </summary>
+public static class DataRecordExtensions
 {
     private record struct Setter<T>(int FieldIndex, Action<T, object?> SetValue);
 
@@ -51,6 +54,7 @@ internal static class DataRecordExtensions
             // the same check as for generated mappers: the columns of the constructor parameters, or of the
             // properties that are set (public getter and setter: the ones the CRUD helpers select)
             var mappedProperties = constructor is null ? properties.Where(p => TypeExtensions.IsReadable(p) && TypeExtensions.IsWritable(p)) : properties;
+            mappedProperties = mappedProperties.Where(TypeExtensions.IsMapped);
             var columns = mappedProperties
                 .Select(p => new MappedColumn(
                     p.GetColumnName(config.MappingConvention),
@@ -85,7 +89,8 @@ internal static class DataRecordExtensions
             else
             {
                 // resolve column ordinals and per-parameter converters once, not for every row
-                var ordinals = properties.Select(p => reader.GetColumnOrdinal(p, type, config.MappingConvention)).ToArray();
+                // -1 for a [NotMapped] property: its parameter gets the default value
+                var ordinals = properties.Select(p => TypeExtensions.IsMapped(p) ? reader.GetColumnOrdinal(p, type, config.MappingConvention) : -1).ToArray();
                 var parameters = constructor.GetParameters();
                 var converters = parameters.Select(p => CreateConverter(p.ParameterType)).ToArray();
                 // a NULL for a non-nullable value type parameter is an error, as it is for a property setter
@@ -95,6 +100,7 @@ internal static class DataRecordExtensions
                     var values = new object?[ordinals.Length];
                     for (var i = 0; i < ordinals.Length; i++)
                     {
+                        if (ordinals[i] < 0) continue;
                         var value = DBNullHelper.FromDb(record.GetValue(ordinals[i]));
                         if (value is null && notNullable[i])
                             throw NullMapping.NotNullable(record.GetName(ordinals[i]), type);
@@ -165,6 +171,8 @@ internal static class DataRecordExtensions
         /// as long as the DbType is convertible to the CLR Type passed as a generic argument.
         /// Also handles conversion from DbNull to null, including nullable types.
         /// </summary>
+        /// <param name="name">the column name</param>
+        /// <exception cref="NullReferenceException">the value is NULL, and <typeparamref name="TResult"/> is a non-nullable value type</exception>
         public TResult? Get<TResult>(string name) => record.Get<TResult>(record.GetOrdinal(name));
 
         /// <summary>
@@ -172,6 +180,8 @@ internal static class DataRecordExtensions
         /// as long as the DbType is convertible to the CLR Type passed as a generic argument.
         /// Also handles conversion from DbNull to null, including nullable types.
         /// </summary>
+        /// <param name="c">the position of the column, from 0</param>
+        /// <exception cref="NullReferenceException">the value is NULL, and <typeparamref name="TResult"/> is a non-nullable value type</exception>
         public TResult? Get<TResult>(int c) => ConvertTo<TResult>.From(record[c]);
     }
 }

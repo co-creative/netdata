@@ -173,7 +173,7 @@ Before the first row, the result is [checked](#checking-the-result) as for a gen
 
 ### Which properties take part
 
-Only public instance properties take part: a public getter is needed to write a value to the database, a public setter to read one into the object. Indexers, static properties and non-public accessors (`{ get; private set; }`) are skipped.
+Only public instance properties take part: a public getter is needed to write a value to the database, a public setter to read one into the object. Indexers, static properties and non-public accessors (`{ get; private set; }`) are skipped, and so are properties marked `[NotMapped]`.
 
 ### Table names and keys
 

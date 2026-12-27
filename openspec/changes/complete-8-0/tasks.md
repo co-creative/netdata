@@ -6,6 +6,7 @@
 - [x] 1.4 Integration tests on Microsoft.Data.Sqlite
 
 - [x] 1.5 Findings of the preview.3 test: enum and bool reads, bool in SQLite text, commit message, `ADONET006` cases, docs
+- [x] 1.6 Findings of the preview.4 test: public `Get<T>`, `[NotMapped]`, gaps in the migration guide
 
 ## 2. Docs and delivery
 

@@ -51,7 +51,7 @@ internal static class QueryFactory<T>
         public override int GetHashCode() => (Name, Type).GetHashCode();
     }
 
-    static readonly MyPropertyInfo[] Properties = typeof(T).GetProperties().Where(TypeExtensions.IsReadable).Select(p => new MyPropertyInfo(p)).ToArray();
+    static readonly MyPropertyInfo[] Properties = typeof(T).GetProperties().Where(TypeExtensions.IsReadable).Where(TypeExtensions.IsMapped).Select(p => new MyPropertyInfo(p)).ToArray();
     static readonly MyPropertyInfo[] KeyProperties = GetKeyProperties();
     static IEnumerable<MyPropertyInfo> DbGenerated => KeyProperties.Where(p => p.HasCustomAttribute<DatabaseGeneratedAttribute>(a => a.DatabaseGeneratedOption != DatabaseGeneratedOption.None));
     static readonly IEnumerable<MyPropertyInfo> NonKeyProperties = Properties.Except(KeyProperties);

@@ -20,7 +20,7 @@ A property of a `[MapFromDataRecord]` type has a type that cannot be read from a
 public partial record Product(int Id, List<string> Tags); // ADONET001 on Tags
 ```
 
-Fix: use a [supported type](SOURCE_GENERATOR.md#supported-property-types), or read the type with your own mapping function.
+Fix: use a [supported type](SOURCE_GENERATOR.md#supported-property-types), mark the property `[NotMapped]` when it is not a column, or read the type with your own mapping function.
 
 ## ADONET002: type is not partial
 
