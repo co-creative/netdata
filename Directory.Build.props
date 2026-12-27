@@ -4,7 +4,7 @@
   <PropertyGroup>
     <!-- The package version: kit release sets it (RELEASING.md), and the version that package validation compares
          with. -->
-    <Version>8.0.0-preview.7</Version>
-    <KitPackageValidationBaseline>8.0.0-preview.6</KitPackageValidationBaseline>
+    <Version>8.0.0-preview.8</Version>
+    <KitPackageValidationBaseline>8.0.0-preview.7</KitPackageValidationBaseline>
   </PropertyGroup>
 </Project>
