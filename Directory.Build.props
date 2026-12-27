@@ -4,7 +4,7 @@
   <PropertyGroup>
     <!-- The package version: kit release sets it (RELEASING.md), and the version that package validation compares
          with. Net.Code.ADONet/CompatibilitySuppressions.xml allows the new return type of Update since 8.0.0-preview.2. -->
-    <Version>8.0.0-preview.2</Version>
+    <Version>8.0.0-preview.3</Version>
     <KitPackageValidationBaseline>8.0.0-preview.2</KitPackageValidationBaseline>
   </PropertyGroup>
 </Project>
