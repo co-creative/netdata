@@ -1,6 +1,6 @@
 # Migrating to 8.0
 
-Version 8.0 removes the `dynamic` read API and the reflection behind `AsEnumerable<T>()`, and keeps one async method per operation. This page lists each removed or changed member and what to write instead. The [release notes](RELEASE_NOTES.md) of the 8.0.0 previews give more background.
+Version 8.0 removes the `dynamic` read API and the reflection behind `AsEnumerable<T>()`, and keeps one async method per operation. This page lists each removed or changed member and what to write instead. The [release notes](RELEASE_NOTES.md) of 8.0.0 and its previews give more background.
 
 If you have classes that implement `IDb`, add the [new members](#new-idb-member-startrecording) to those first: until they compile, the compiler does not report the other errors.
 

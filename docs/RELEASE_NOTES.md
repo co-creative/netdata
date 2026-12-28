@@ -6,6 +6,28 @@ The playground includes an opt-in browser storage experiment that saves SQLite s
 
 The playground can also open a selected SQLite file as a temporary local copy at `/finance.db` for snippets. The copy is discarded on reload and does not change the original.
 
+## Unreleased
+
+The first stable version of 8.0. It is preview.12 without changes to the code. This section sums up what is different from 7.1; the sections of the previews below give the details. To upgrade, follow [Migrating to 8.0](MIGRATING_TO_8.md).
+
+### Breaking
+
+- The library targets `net10.0` only, and depends on `Microsoft.Data.SqlClient` 8.
+- The `dynamic` read methods, `Select` and `Logger.Log` are removed.
+- The generic read methods, the CRUD helpers and `BulkCopy` need a `partial` type marked `[MapFromDataRecord]`: they use the code of the source generator, not reflection. For another type, pass a mapping function to a read method, and write SQL instead of a CRUD helper.
+- A result that does not match the type throws `MappingException` before the first row. A numeric column must always fit the property.
+- `SelectOne` takes a tuple for a composite key.
+- Each async operation is one method, with an optional `CancellationToken`. Recompile code that was built against 7.x.
+- `IDb` has new members: `StartRecording`, `BeginTransaction` and `BeginTransactionAsync`.
+
+### Added
+
+- Generated mappers for classes, records and structs, and for the CRUD helpers. They are safe for trimming and native AOT; `WithParameters(object)` and table-valued parameters are not.
+- Diagnostics `ADONET001` to `ADONET008`, which also compare the SQL in your code with your types. See [the analyzers](ANALYZERS.md).
+- [Transactions](TRANSACTIONS.md) with `BeginTransaction`, and [recording commands](TESTING.md) for tests with `StartRecording`.
+- [`netsql`](CLI.md), a .NET tool and MCP server that describes, checks and generates types for SQL without running it, on all six databases.
+- `Get<T>` on `IDataRecord`, `[NotMapped]`, and an async form of every read method.
+
 ## 8.0.0-preview.12
 
 Released 2026-12-28.
