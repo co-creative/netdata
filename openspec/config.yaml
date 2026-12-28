@@ -11,8 +11,8 @@ context: |
   Build, CI, site and release come from the co-creative library kit (kit.json; kit sync, kit check, kit site, kit
   release; RELEASING.md). Tests: TUnit in Net.Code.ADONet.Tests.Unit (includes DocumentationSnippetTests, which
   compile and run every csharp block in docs/) and Net.Code.ADONet.SourceGenerators.Tests (Verify snapshots);
-  Net.Code.ADONet.Tests.Integration needs running databases (SQL Server, SQLite, Oracle, MySQL, PostgreSQL;
-  start_databases.cmd locally; .github/workflows/integration.yml runs it in CI).
+  Net.Code.ADONet.Tests.Integration needs running databases (SQL Server, SQLite, Oracle, MySQL, PostgreSQL, DB2;
+  tools/databases.ps1 starts them locally; .github/workflows/integration.yml runs it in CI).
   Docs: docs/, built into the GitHub Pages site (https://co-creative.github.io/netdata/) by kit site with
   Net.Code.ADONet.Site (CoCreative.DocSite; navigation and options in docs/site.json), release notes in
   docs/RELEASE_NOTES.md. Net.Code.ADONet.Playground (Blazor WebAssembly, published to /playground/ on the site,
