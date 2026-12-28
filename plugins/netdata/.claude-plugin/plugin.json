@@ -1,5 +1,5 @@
 {
-  "name": "yadal",
+  "name": "netdata",
   "description": "Skill for writing data access code with Net.Code.ADONet 8.0: the call for each task, the rules, and the fix for each error.",
   "author": {
     "name": "Jeroen Haegebaert",

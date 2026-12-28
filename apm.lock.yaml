@@ -2081,7 +2081,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:5023877b0bbcd477760baf0912b95d7bd022494fdd60aa10e3266cacedaee2a6
+  content_hash: sha256:7f14ffccc5e50592ac2dd5cf8bd71577bd57df1bfa2a8b620d93207320b4312b
 - kind: uri
   target: mcp
   value: microsoft-learn
@@ -2279,4 +2279,4 @@ mcp_target_servers:
 local_deployed_files:
 - .github/instructions/netdata.instructions.md
 local_deployed_file_hashes:
-  .github/instructions/netdata.instructions.md: sha256:5023877b0bbcd477760baf0912b95d7bd022494fdd60aa10e3266cacedaee2a6
+  .github/instructions/netdata.instructions.md: sha256:7f14ffccc5e50592ac2dd5cf8bd71577bd57df1bfa2a8b620d93207320b4312b

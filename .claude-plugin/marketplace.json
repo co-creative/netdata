@@ -1,14 +1,14 @@
 {
-  "name": "yadal",
-  "description": "Claude Code plugins for Net.Code.ADONet (yadal).",
+  "name": "netdata",
+  "description": "Claude Code plugins for Net.Code.ADONet.",
   "owner": {
     "name": "Jeroen Haegebaert",
     "url": "https://github.com/jhgbrt"
   },
   "plugins": [
     {
-      "name": "yadal",
-      "source": "./plugins/yadal",
+      "name": "netdata",
+      "source": "./plugins/netdata",
       "description": "Skill for writing data access code with Net.Code.ADONet 8.0: the call for each task, the rules, and the fix for each error."
     }
   ]

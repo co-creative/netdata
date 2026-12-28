@@ -8,13 +8,13 @@ using CoCreative.DocSite;
 namespace Net.Code.ADONet.Tests.Unit.Site;
 
 /// <summary>
-/// The Claude Code skill (<c>plugins/yadal/skills/yadal/SKILL.md</c>) and the guide packed as <c>AGENTS.md</c> are
+/// The Claude Code skill (<c>plugins/netdata/skills/netdata/SKILL.md</c>) and the guide packed as <c>AGENTS.md</c> are
 /// generated from <c>docs/FOR_AGENTS.md</c> by CoCreative.DocSite (<c>agentGuide</c> in <c>docs/site.json</c>) and
 /// checked in. These tests fail when they are out of date, and when the plugin carries a version.
 /// </summary>
 public sealed class AgentSkillTests
 {
-    private const string SkillPath = "plugins/yadal/skills/yadal/SKILL.md";
+    private const string SkillPath = "plugins/netdata/skills/netdata/SKILL.md";
     private const string GuidePath = "Net.Code.ADONet/AgentGuide.md";
     private const string RegenerateCommand =
         "dotnet run --project Net.Code.ADONet.Site -- docs --skill " + SkillPath + " --guide " + GuidePath;
@@ -45,7 +45,7 @@ public sealed class AgentSkillTests
     {
         var skill = Normalize(AgentGuide.Skill(Docs));
 
-        await Assert.That(skill).StartsWith("---\nname: yadal\ndescription: \"");
+        await Assert.That(skill).StartsWith("---\nname: netdata\ndescription: \"");
         await Assert.That(skill[..skill.IndexOf("\n---\n", 4, StringComparison.Ordinal)]).Contains("[MapFromDataRecord]");
         await Assert.That(skill).Contains("](https://co-creative.github.io/netdata/READING.md)");
         await Assert.That(skill).DoesNotContain("](READING.md)");
@@ -56,7 +56,7 @@ public sealed class AgentSkillTests
     {
         // The package version lives in Directory.Build.props and kit release changes only that; a version here would
         // fall behind. Without one, Claude Code takes the commit as the plugin's version.
-        using var plugin = JsonDocument.Parse(File.ReadAllText(Path.Combine(Repository, "plugins", "yadal", ".claude-plugin", "plugin.json")));
+        using var plugin = JsonDocument.Parse(File.ReadAllText(Path.Combine(Repository, "plugins", "netdata", ".claude-plugin", "plugin.json")));
 
         await Assert.That(plugin.RootElement.TryGetProperty("version", out _)).IsFalse();
     }
@@ -67,7 +67,7 @@ public sealed class AgentSkillTests
         using var marketplace = JsonDocument.Parse(File.ReadAllText(Path.Combine(Repository, ".claude-plugin", "marketplace.json")));
         var plugin = await Assert.That(marketplace.RootElement.GetProperty("plugins").EnumerateArray()).HasSingleItem();
 
-        await Assert.That(plugin.GetProperty("name").GetString()).IsEqualTo("yadal");
+        await Assert.That(plugin.GetProperty("name").GetString()).IsEqualTo("netdata");
         var source = plugin.GetProperty("source").GetString()!;
         await Assert.That(File.Exists(Path.Combine(Repository, source, ".claude-plugin", "plugin.json"))).IsTrue().Because(source);
     }

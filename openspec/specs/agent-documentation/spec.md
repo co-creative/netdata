@@ -27,18 +27,18 @@ The site build SHALL write `llms.txt` at the site root: an H1 with the library n
 - **THEN** the site build fails, like any other broken link
 
 ### Requirement: Claude Code skill
-The repository SHALL contain a Claude Code plugin marketplace with one plugin, `yadal`, whose skill `yadal` has a description that triggers on writing or reviewing code that uses Net.Code.ADONet, and whose body is `FOR_AGENTS.md` with relative links rewritten to absolute links on the documentation site. The plugin version SHALL equal the package version.
+The repository SHALL contain a Claude Code plugin marketplace with one plugin, `netdata`, whose skill `netdata` has a description that triggers on writing or reviewing code that uses Net.Code.ADONet, and whose body is `FOR_AGENTS.md` with relative links rewritten to absolute links on the documentation site. The plugin SHALL have no version, so that installs follow the default branch.
 
 #### Scenario: Install
-- **WHEN** a user runs `/plugin marketplace add co-creative/netdata` and installs `yadal`
-- **THEN** the `yadal` skill is available in Claude Code
+- **WHEN** a user runs `/plugin marketplace add co-creative/netdata` and installs `netdata`
+- **THEN** the `netdata` skill is available in Claude Code
 
 #### Scenario: Skill out of date
 - **WHEN** `FOR_AGENTS.md` changes and the checked-in skill is not regenerated
 - **THEN** a unit test fails and names the command that regenerates it
 
 #### Scenario: Version
-- **WHEN** the package version in `Net.Code.ADONet.csproj` and the plugin version differ
+- **WHEN** `plugin.json` or the marketplace entry contains a version
 - **THEN** a unit test fails
 
 ### Requirement: Package carries the guide

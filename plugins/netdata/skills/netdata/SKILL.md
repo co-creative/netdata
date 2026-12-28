@@ -1,9 +1,9 @@
 ---
-name: yadal
+name: netdata
 description: "Use when writing, reviewing or fixing C# code that uses the Net.Code.ADONet library (yadal): code that references Net.Code.ADONet, IDb, Db, db.Sql(, db.StoredProcedure(, [MapFromDataRecord], AsEnumerable, the CRUD helpers or StartRecording, or a build with an ADONET001 to ADONET008 diagnostic or a MappingException. Gives the 8.0 call for each task, the rules to follow, and the fix for each error."
 ---
 
-<!-- Generated from docs/FOR_AGENTS.md by: dotnet run --project Net.Code.ADONet.Site -- docs --skill plugins/yadal/skills/yadal/SKILL.md --guide Net.Code.ADONet/AgentGuide.md. Do not edit. -->
+<!-- Generated from docs/FOR_AGENTS.md by: dotnet run --project Net.Code.ADONet.Site -- docs --skill plugins/netdata/skills/netdata/SKILL.md --guide Net.Code.ADONet/AgentGuide.md. Do not edit. -->
 
 # For agents
 

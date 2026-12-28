@@ -13,6 +13,10 @@ The playground can also open a selected SQLite file as a temporary local copy at
 - `[MapFromDataRecord]` works on a `struct` and a `record struct`, for the read methods, the CRUD helpers and the analyzer. `SelectOne` gives the default value of a struct when there is no row. See [Structs](SOURCE_GENERATOR.md#structs).
 - `netsql` also works with SQLite, MySQL, Oracle and DB2: `--provider sqlite`, `mysql`, `oracle` or `db2`, for every command and the MCP server. What each database can tell differs; see [describe](CLI.md#describe). DB2's driver is not a part of the tool; see [The DB2 driver](CLI.md#the-db2-driver).
 
+### Changed
+
+- The Claude Code plugin, its marketplace and the [agent skill](AGENT_SKILL.md) are called `netdata`, after the repository, instead of `yadal`. If you installed the old one, run `/plugin marketplace remove yadal`, which also removes its plugin, then `/plugin marketplace add co-creative/netdata` and `/plugin install netdata@netdata`. If you copied `SKILL.md`, delete your `skills/yadal` folder and download it again.
+
 ### Fixed
 
 - `DateOnly`, `TimeOnly`, `Guid`, `byte` and enum parameters work with DB2; IBM's provider rejects them. See [Parameter types](PROVIDERS.md#parameter-types).

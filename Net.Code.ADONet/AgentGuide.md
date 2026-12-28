@@ -1,4 +1,4 @@
-<!-- Generated from docs/FOR_AGENTS.md by: dotnet run --project Net.Code.ADONet.Site -- docs --skill plugins/yadal/skills/yadal/SKILL.md --guide Net.Code.ADONet/AgentGuide.md. Do not edit. -->
+<!-- Generated from docs/FOR_AGENTS.md by: dotnet run --project Net.Code.ADONet.Site -- docs --skill plugins/netdata/skills/netdata/SKILL.md --guide Net.Code.ADONet/AgentGuide.md. Do not edit. -->
 
 # For agents
 

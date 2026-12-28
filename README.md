@@ -95,7 +95,7 @@ For Claude Code, install the guide as a skill ([other agents](https://co-creativ
 
 ```
 /plugin marketplace add co-creative/netdata
-/plugin install yadal@yadal
+/plugin install netdata@netdata
 ```
 
 ## Build
