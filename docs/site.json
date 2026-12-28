@@ -24,6 +24,7 @@
   "tabs": [
     { "title": "Get started", "section": "start" },
     { "title": "Guide", "section": "guide" },
+    { "title": "Tools", "section": "tools" },
     { "title": "Reference", "section": "reference" },
     { "title": "Playground", "url": "playground/" }
   ],
@@ -58,12 +59,19 @@
       ]
     },
     {
+      "id": "tools",
+      "title": "Tools",
+      "pages": [
+        { "path": "CLI.md", "title": "The netsql command" },
+        { "path": "MCP.md", "title": "The netsql MCP server" },
+        { "url": "playground/", "title": "The playground" }
+      ]
+    },
+    {
       "id": "reference",
       "searchWeight": 0.8,
       "title": "Reference",
       "pages": [
-        { "path": "CLI.md", "title": "The netsql command" },
-        { "path": "MCP.md", "title": "MCP server for agents" },
         { "path": "MIGRATING_TO_8.md", "title": "Migrating to 8.0" },
         { "path": "RELEASE_NOTES.md", "title": "Release notes" },
         { "path": "README.md", "title": "All pages" }

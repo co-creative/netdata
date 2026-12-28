@@ -69,7 +69,7 @@ Run it with `dotnet run`. Or run it without installing anything: the "Try it" li
 - `WithParameters(new { ... })` added one parameter per property. The names in the SQL use the parameter prefix of the database: `@` here, `:` for Oracle.
 - `[MapFromDataRecord]` on the `partial` record made the source generator write a mapper for `Book` at compile time. `AsEnumerableAsync<Book>()` used it to map each row: columns are matched to the constructor parameters by name, and `NULL` became `null`. No reflection is involved.
 
-## Next steps
+## Where to go next
 
 - [Commands and parameters](COMMANDS.md): every way to run a command.
 - [Reading results](READING.md): generated mappers, your own mapping function, multiple result sets.

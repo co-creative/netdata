@@ -49,7 +49,11 @@ Net.Code.ADONet works through the ADO.NET provider of your database; it does not
 
 Microsoft.Data.SqlClient 7 moved Entra ID (Azure AD) authentication to a separate package. If you connect to Azure SQL with Entra ID, also reference `Microsoft.Data.SqlClient.Extensions.Azure`.
 
-## The netsql tool
+## Async LINQ
+
+The async methods return `IAsyncEnumerable<T>`. `ToListAsync()`, `FirstAsync()` and the other async LINQ operators are built into .NET 10 and later; they need no extra package.
+
+## The netsql command
 
 [`netsql`](CLI.md) is a separate package, `Net.Code.ADONet.Tool`. It shows the schema of your database, writes the record that reads a query, and checks the SQL in a project against the database. It is optional: your project does not reference it.
 
@@ -57,6 +61,10 @@ Microsoft.Data.SqlClient 7 moved Entra ID (Azure AD) authentication to a separat
 dotnet tool install -g Net.Code.ADONet.Tool --version {{version}}
 ```
 
-## Async LINQ
+## Versions
 
-The async methods return `IAsyncEnumerable<T>`. `ToListAsync()`, `FirstAsync()` and the other async LINQ operators are built into .NET 10 and later; they need no extra package.
+This site describes version {{version}}. The package follows semantic versioning; [Migrating to 8.0](MIGRATING_TO_8.md) covers the upgrade from 7.x, and the [release notes](RELEASE_NOTES.md) say what changed in each version.
+
+## Where to go next
+
+The [quickstart](QUICKSTART.md) creates a table, inserts rows and queries them in one small program.

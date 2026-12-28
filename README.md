@@ -1,19 +1,26 @@
+# Net.Code.ADONet
+
 [![CI](https://github.com/co-creative/netdata/actions/workflows/ci.yml/badge.svg)](https://github.com/co-creative/netdata/actions/workflows/ci.yml)
 [![Docs](https://github.com/co-creative/netdata/actions/workflows/pages.yml/badge.svg)](https://co-creative.github.io/netdata/)
 [![NuGet](https://img.shields.io/nuget/v/Net.Code.ADONet.svg)](https://www.nuget.org/packages/Net.Code.ADONet)
 [![Downloads](https://img.shields.io/nuget/dt/Net.Code.ADONet.svg)](https://www.nuget.org/packages/Net.Code.ADONet)
 
-# YaDal - yet another data access layer
-
-In a nutshell, this library is
+In a nutshell, this library (also known as YaDal, yet another data access layer) is
 - a light-weight Fluent API for ADO.Net
 - small enough
 - designed to help you get rid of the DBNull.Value mess, as well as the overall ADO.Net cruft
 - NOT an ORM
 
-Install it from NuGet: `dotnet add package Net.Code.ADONet`
+## Install
 
-## Quick start
+```sh
+dotnet add package Net.Code.ADONet               # the library
+dotnet tool install -g Net.Code.ADONet.Tool      # the netsql command
+```
+
+Version 8.0 targets .NET 10 and later. Upgrading from 7.x: see [Migrating to 8.0](https://co-creative.github.io/netdata/MIGRATING_TO_8.html).
+
+## Example
 
 ```csharp
 // from a connection string and provider factory...
@@ -45,7 +52,7 @@ var person = await db.SelectOneAsync<Person>(42, cancellationToken);
 All async methods take an optional `CancellationToken` as their last parameter. A `Db` wraps a single connection that is opened when the
 first command executes; it is not thread-safe, so create one per unit of work and rely on connection pooling.
 
-## Source generated mappers (AOT-friendly)
+### Source generated mappers (AOT-friendly)
 
 `AsEnumerable<T>()`, `Single<T>()`, `AsMultiResultSet<...>()` and their async forms read types that the source
 generator maps. Mark the type with `[MapFromDataRecord]` and declare it `partial`:
@@ -63,30 +70,26 @@ var points = db.Sql("SELECT X, Y FROM Point").AsEnumerable(r => new Point(r.GetI
 These read methods need no reflection and are safe for trimming and Native AOT. The same goes for
 the CRUD helpers. `WithParameters(object)` uses reflection and is annotated as not trimming/AOT compatible.
 
-Version 8.0 targets .NET 10 and later. Upgrading from 7.x: see [Migrating to 8.0](https://co-creative.github.io/netdata/MIGRATING_TO_8.html).
-
-Documentation: **[co-creative.github.io/netdata](https://co-creative.github.io/netdata/)**, with a [quickstart](https://co-creative.github.io/netdata/QUICKSTART.html),
-a guide to every part of the API and the [release notes](https://co-creative.github.io/netdata/RELEASE_NOTES.html).
-
-Try it without installing anything: the [playground](https://co-creative.github.io/netdata/playground/) compiles C# with the
-source generator and the analyzers and runs it against SQLite, all in the browser. Each runnable example in the
-documentation has a "Try it" link that opens it there.
-
-## Ask your database
+### Ask your database
 
 The `netsql` tool shows the schema of your database, describes a query, writes the record that
 reads it, and checks the SQL in a project against the database. It never runs the SQL you give it, and it is also an MCP
 server for coding agents. See [The netsql command](https://co-creative.github.io/netdata/CLI.html).
 
-```sh
-dotnet tool install -g Net.Code.ADONet.Tool
-```
+## Documentation
+
+The documentation is at **[co-creative.github.io/netdata](https://co-creative.github.io/netdata/)**, with a [playground](https://co-creative.github.io/netdata/playground/) that runs in the browser.
+
+- [Quickstart](https://co-creative.github.io/netdata/QUICKSTART.html): create a table, insert and query, in one small program
+- [Commands and parameters](https://co-creative.github.io/netdata/COMMANDS.html) and [reading results](https://co-creative.github.io/netdata/READING.html)
+- [The netsql command](https://co-creative.github.io/netdata/CLI.html): ask your database, and check the SQL in a project
+- [Release notes](https://co-creative.github.io/netdata/RELEASE_NOTES.html)
+
+Each runnable example in the documentation has a "Try it" link that opens it in the playground, which compiles C# with the source generator and the analyzers and runs it against SQLite.
 
 ## For coding agents
 
-The [agent guide](https://co-creative.github.io/netdata/FOR_AGENTS.html) gives the call for each task, the rules and the fix
-for each error. [llms.txt](https://co-creative.github.io/netdata/llms.txt) lists every page of the documentation as Markdown,
-for any agent. The package contains the same guide as `AGENTS.md`.
+The [agent guide](https://co-creative.github.io/netdata/FOR_AGENTS.html) gives the call for each task and the rules to follow. [llms.txt](https://co-creative.github.io/netdata/llms.txt) lists every page of the documentation as Markdown. The package contains the guide as `AGENTS.md`, and `netsql mcp` is an [MCP server](https://co-creative.github.io/netdata/MCP.html).
 
 For Claude Code, install the guide as a skill:
 
@@ -94,3 +97,15 @@ For Claude Code, install the guide as a skill:
 /plugin marketplace add co-creative/netdata
 /plugin install yadal@yadal
 ```
+
+## Build
+
+You need the .NET SDK that `global.json` names, and the co-creative package feed in `nuget.config` (see `RELEASING.md`, "Setup"). The shared build, site builder, workflows and release come from the co-creative library kit (`kit.json`).
+
+- Build and test: `dotnet test --project Net.Code.ADONet.Tests.Unit -c Release`.
+- Documentation site with the playground: `dotnet dnx CoCreative.LibraryKit --yes -- site _site`. The build fails on broken links and on pages missing from `docs/site.json`.
+- The integration tests run against real databases: see `Net.Code.ADONet.Tests.Integration/README.md`.
+
+## Licence
+
+MIT.
