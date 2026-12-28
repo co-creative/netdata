@@ -15,7 +15,7 @@ The server is a part of the [netsql command](CLI.md); [install that](CLI.md#inst
 
 Each tool is marked read-only. A mistake in the SQL comes back as a tool error with the database's message, so the agent can correct it.
 
-## Configure
+## Configure a host
 
 Put the connection string in an environment variable of your machine, and name that variable in the configuration. Then you can check the configuration in.
 

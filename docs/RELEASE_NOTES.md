@@ -14,6 +14,7 @@ Released 2026-12-28.
 
 - `[MapFromDataRecord]` works on a `struct` and a `record struct`, for the read methods, the CRUD helpers and the analyzer. `SelectOne` gives the default value of a struct when there is no row. See [Structs](SOURCE_GENERATOR.md#structs).
 - `netsql` also works with SQLite, MySQL, Oracle and DB2: `--provider sqlite`, `mysql`, `oracle` or `db2`, for every command and the MCP server. What each database can tell differs; see [describe](CLI.md#describe). DB2's driver is not a part of the tool; see [The DB2 driver](CLI.md#the-db2-driver).
+- A page about [the playground](PLAYGROUND.md): running the examples and your own code, and opening a SQLite file.
 
 ### Changed
 

@@ -29,7 +29,7 @@ The Net.Code.ADONet documentation, published at [co-creative.github.io/netdata](
 - [The netsql command](CLI.md): the schema, a query's parameters and columns, a record for a query, and a check of a project's SQL against the database.
 - [The netsql MCP server](MCP.md): the same facts for a coding agent, without running SQL.
 - [The agent skill](AGENT_SKILL.md): how to install the skill that teaches a coding agent this library.
-- [The playground](https://co-creative.github.io/netdata/playground/): run the examples against SQLite in the browser.
+- [The playground](PLAYGROUND.md): run the examples, or your own code, against SQLite in the browser.
 
 ## Reference
 

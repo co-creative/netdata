@@ -65,7 +65,7 @@
         { "path": "CLI.md", "title": "The netsql command" },
         { "path": "MCP.md", "title": "The netsql MCP server" },
         { "path": "AGENT_SKILL.md", "title": "The agent skill" },
-        { "url": "playground/", "title": "The playground" }
+        { "path": "PLAYGROUND.md", "title": "The playground" }
       ]
     },
     {
