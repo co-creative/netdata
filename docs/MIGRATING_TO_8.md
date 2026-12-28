@@ -26,7 +26,7 @@ The [release notes of SqlClient 8.0](https://github.com/dotnet/SqlClient/release
 - **CS0311** for a class or a record: "There is no implicit reference conversion from 'Person' to 'IMapFromDataRecord&lt;Person&gt;'".
 - **CS0315** for a struct: "There is no boxing conversion from 'Person' to 'IMapFromDataRecord&lt;Person&gt;'".
 
-There are two fixes; for a struct only the second, because `[MapFromDataRecord]` is for classes and records.
+There are two fixes.
 
 **Add `[MapFromDataRecord]` and `partial`** to the type (and `partial` to every type that contains it). The generator then implements `IMapFromDataRecord<T>`; if `partial` is missing it reports warning `ADONET002`.
 
@@ -64,7 +64,7 @@ Check these differences when you switch a type to a generated mapper:
 
 - `Update` and `UpdateAsync` return the number of rows updated (`int`, `ValueTask<int>`). Calls compile unchanged; recompile code built against 7.x.
 - `AsMultiResultSet` throws `InvalidOperationException` when the command returns fewer result sets than you read. It used to give empty collections.
-- **The CRUD helpers and `BulkCopy` need a generated type**, like `AsEnumerable<T>()`: mark it `[MapFromDataRecord]` and declare it `partial`. Any other type gives CS0311 or CS0315. So a struct, a private type, or a type with a property that a [mapper cannot read](SOURCE_GENERATOR.md#supported-property-types) needs plain SQL, or `[NotMapped]` on that property.
+- **The CRUD helpers and `BulkCopy` need a generated type**, like `AsEnumerable<T>()`: mark it `[MapFromDataRecord]` and declare it `partial`. Any other type gives CS0311 or CS0315. So a private type, or a type with a property that a [mapper cannot read](SOURCE_GENERATOR.md#supported-property-types) needs plain SQL, or `[NotMapped]` on that property.
 - They read rows with the generated mapper, so its rules apply: a number must [always fit](MAPPING.md#numbers) the property (a `bigint` column for an `int` property throws), and a non-nullable `string` does not accept `NULL`.
 - **`SelectOne` takes a tuple for a composite key**, not an object: write `SelectOne<OrderLine>((10, 2))` for `SelectOne<OrderLine>(new { OrderId = 10, LineNumber = 2 })`. See [the order of the values](CRUD.md#the-key-for-selectone). For a single key, pass the value, not an object with the property. The old forms still compile, with warning [`ADONET008`](ANALYZERS.md#adonet008-key-does-not-match), and throw `InvalidOperationException`.
 - A generic method of your own that calls a CRUD helper needs the same constraint: `void Save<T>(T item) where T : class, IMapToTable<T>`. `IMapToTable<T>` includes `IMapFromDataRecord<T>`, so it replaces that one. In a static local function the compiler adds a misleading CS8422 to the CS0311; both go away with the constraint.

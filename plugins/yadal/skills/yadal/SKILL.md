@@ -122,7 +122,7 @@ At compile time:
 
 | Error | Cause | Fix |
 |---|---|---|
-| CS0311, CS0315 on `AsEnumerable<T>()`, `Single<T>()` or a CRUD helper | `T` has no generated mapper. | Mark `T` `[MapFromDataRecord]` and declare it `partial` (a class or record, not a struct), or pass a mapping function: `AsEnumerable(r => ...)`. |
+| CS0311, CS0315 on `AsEnumerable<T>()`, `Single<T>()` or a CRUD helper | `T` has no generated mapper. | Mark `T` `[MapFromDataRecord]` and declare it `partial`, or pass a mapping function: `AsEnumerable(r => ...)`. |
 | [ADONET001](https://co-creative.github.io/netdata/ANALYZERS.md#adonet001-unsupported-property-type) | A property has a type the generator cannot read. | Use a [supported type](https://co-creative.github.io/netdata/SOURCE_GENERATOR.md#supported-property-types), or a mapping function. |
 | [ADONET002](https://co-creative.github.io/netdata/ANALYZERS.md#adonet002-type-is-not-partial) | The type, or a type that contains it, is not `partial`. | Declare each of them `partial`. |
 | [ADONET003](https://co-creative.github.io/netdata/ANALYZERS.md#adonet003-sql-parameter-is-not-supplied) | The SQL uses a parameter that the call does not supply. | Supply it, or remove it from the SQL. |

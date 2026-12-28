@@ -7,7 +7,7 @@ reflection or `dynamic`, so that reading is safe for trimming and AOT.
 ## Requirements
 
 ### Requirement: Generated types implement IMapFromDataRecord
-For every `partial` class or record marked `[MapFromDataRecord]`, the source generator SHALL make the type implement
+For every `partial` class, record or struct marked `[MapFromDataRecord]`, the source generator SHALL make the type implement
 `IMapFromDataRecord<T>`, whose static `Map(IDataRecord)` returns the mapped instance with the same behaviour as the
 generated `<Type>Mapper.To<Type>` method. The implementation SHALL be explicit, so that it adds no member to the
 type's own public surface and cannot clash with a member the type already declares. The `<Type>Mapper` class SHALL
@@ -151,3 +151,21 @@ result sets than are read, naming both numbers. Additional result sets SHALL be 
 #### Scenario: Missing SELECT
 - **WHEN** SQL with one `SELECT` is read with `AsMultiResultSet<Order, OrderLine>()`
 - **THEN** it throws, and does not return an empty second collection
+
+### Requirement: Structs get a mapper
+The generator SHALL treat a `struct` as a class and a `record struct` as a record, `readonly` or not: the same mapper,
+interfaces, diagnostics and analysis. A `ref struct` SHALL be error ADONET006. `SelectOne` and `SelectOneAsync` SHALL
+return the default value of a struct when there is no row.
+
+#### Scenario: Read into a record struct
+- **WHEN** `[MapFromDataRecord] public readonly partial record struct Point(int Id, double X);` is read with
+  `AsEnumerable<Point>()`
+- **THEN** the project compiles, and each row is a `Point` with the values of the row
+
+#### Scenario: No row
+- **WHEN** `SelectOne<Point>(9)` finds no row
+- **THEN** it returns `default(Point)`
+
+#### Scenario: Struct that is not partial
+- **WHEN** a struct marked `[MapFromDataRecord]` is not `partial`
+- **THEN** the generator reports ADONET002, as for a class

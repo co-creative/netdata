@@ -356,6 +356,12 @@ public class SqlLiteralAnalyzerTests
         => AssertReports(Body($$"""_ = db.Sql({{Literal(sql)}}).AsEnumerable<Product>();""", Product));
 
     [Test]
+    [Arguments("public partial record struct Reading(int Id, double Value);")]
+    [Arguments("public partial struct Reading { public int Id { get; set; } public double Value { get; set; } }")]
+    public void Adonet005_Struct(string declaration)
+        => AssertReports(Body("""_ = db.Sql("SELECT Id FROM Reading").AsEnumerable<Reading>();""", "[MapFromDataRecord] " + declaration), "ADONET005:Value");
+
+    [Test]
     public void Adonet005_NamingConvention()
         => AssertReports(Body("""_ = db.Sql("SELECT ORDER_ID FROM ORDERS").AsEnumerable<Order>();""", """
             [MapFromDataRecord(ColumnNamingConvention = NamingConvention.UPPERCASE)]

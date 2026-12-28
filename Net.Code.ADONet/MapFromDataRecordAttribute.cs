@@ -1,10 +1,10 @@
 namespace Net.Code.ADONet;
 
 /// <summary>
-/// Marks a partial class for the source generator, which writes its mapper from <see cref="IDataRecord"/> and
+/// Marks a partial class, record or struct for the source generator, which writes its mapper from <see cref="IDataRecord"/> and
 /// implements <see cref="IMapFromDataRecord{T}"/>.
 /// </summary>
-[AttributeUsage(AttributeTargets.Class, AllowMultiple = false)]
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, AllowMultiple = false)]
 public class MapFromDataRecordAttribute : Attribute
 {
     /// <summary>How the generated mapper names the column of each property.</summary>

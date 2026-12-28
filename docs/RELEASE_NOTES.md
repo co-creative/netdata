@@ -8,6 +8,10 @@ The playground can also open a selected SQLite file as a temporary local copy at
 
 ## Unreleased
 
+### Added
+
+- `[MapFromDataRecord]` works on a `struct` and a `record struct`, for the read methods, the CRUD helpers and the analyzer. `SelectOne` gives the default value of a struct when there is no row. See [Structs](SOURCE_GENERATOR.md#structs).
+
 ### Fixed
 
 - `DateOnly`, `TimeOnly`, `Guid`, `byte` and enum parameters work with DB2; IBM's provider rejects them. See [Parameter types](PROVIDERS.md#parameter-types).

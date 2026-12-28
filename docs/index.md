@@ -51,7 +51,7 @@ public partial record Person(int Id, string Name, int? Age);
 <h2>Pick your way in</h2>
 <p class="lead">Everything starts from a <code>Db</code>: call <code>Sql</code> or <code>StoredProcedure</code>, add parameters, and choose how you want the result.</p>
 <div class="cards">
-<a class="card" href="READING.html"><span class="eyebrow">Most common</span><h3>Read rows</h3><p>Into records or classes with a generated mapper, through your own function, or with a plain data reader.</p><span class="more">Read results →</span></a>
+<a class="card" href="READING.html"><span class="eyebrow">Most common</span><h3>Read rows</h3><p>Into records, classes or structs with a generated mapper, through your own function, or with a plain data reader.</p><span class="more">Read results →</span></a>
 <a class="card" href="COMMANDS.html"><span class="eyebrow">Write SQL</span><h3>Commands and parameters</h3><p>Parameters from an anonymous object or one by one, scalars, non-queries, timeouts and cancellation.</p><span class="more">Run commands →</span></a>
 <a class="card" href="SOURCE_GENERATOR.html"><span class="eyebrow">Fast and AOT-safe</span><h3>Generated mappers</h3><p>Add <code>[MapFromDataRecord]</code> and get a mapper written at compile time, with no reflection.</p><span class="more">Generate mappers →</span></a>
 <a class="card" href="CRUD.html"><span class="eyebrow">Less SQL</span><h3>CRUD helpers</h3><p>Insert, update, delete and select by key, with statements derived from your type and sent in batches.</p><span class="more">Use the helpers →</span></a>
@@ -64,7 +64,7 @@ public partial record Person(int Id, string Name, int? Age);
 <div>
 <h2>Ask your database</h2>
 <p class="lead">The <a href="CLI.html"><code>netsql</code></a> command shows what a query takes and returns, and writes the record that reads it.</p>
-<p>It also checks every SQL text in a project against the real schema, on your machine or in CI. It works with SQL Server and PostgreSQL, and never runs the SQL you give it. Coding agents get the same facts through its <a href="MCP.html">MCP server</a>.</p>
+<p>It also checks every SQL text in a project against the real schema, on your machine or in CI. It works with SQL Server, PostgreSQL, SQLite, MySQL, Oracle and DB2, and never runs the SQL you give it. Coding agents get the same facts through its <a href="MCP.html">MCP server</a>.</p>
 <p><a href="CLI.html">The netsql command →</a></p>
 </div>
 <div>

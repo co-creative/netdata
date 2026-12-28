@@ -13,7 +13,7 @@ namespace Net.Code.ADONet.SourceGenerators
             var types = context.SyntaxProvider
                 .ForAttributeWithMetadataName(
                     AttributeName,
-                    predicate: (node, _) => node is ClassDeclarationSyntax or RecordDeclarationSyntax,
+                    predicate: (node, _) => node is ClassDeclarationSyntax or StructDeclarationSyntax or RecordDeclarationSyntax,
                     transform: GetMapperInfo
                 )
                 .Where(t => t is not null)

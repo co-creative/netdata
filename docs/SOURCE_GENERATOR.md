@@ -1,6 +1,6 @@
 # Generated mappers and AOT
 
-Mark a class or record with `[MapFromDataRecord]` and declare it `partial`. The source generator in the package then writes a mapper for it at compile time, and the type implements `IMapFromDataRecord<T>`, which `AsEnumerable<T>()`, `AsEnumerableAsync<T>()`, `Single<T>()`, `SingleAsync<T>()` and `AsMultiResultSet<...>()` require. The mapper reads each column with the typed getter (`GetInt32`, `GetString`, ...), so there is no reflection and no boxing, and it is safe for trimming and Native AOT.
+Mark a class, record or struct with `[MapFromDataRecord]` and declare it `partial`. The source generator in the package then writes a mapper for it at compile time, and the type implements `IMapFromDataRecord<T>`, which `AsEnumerable<T>()`, `AsEnumerableAsync<T>()`, `Single<T>()`, `SingleAsync<T>()` and `AsMultiResultSet<...>()` require. The mapper reads each column with the typed getter (`GetInt32`, `GetString`, ...), so there is no reflection and no boxing, and it is safe for trimming and Native AOT.
 
 ```csharp
 using Microsoft.Data.Sqlite;
@@ -40,11 +40,32 @@ partial record Product : IMapFromDataRecord<Product>
 
 The interface is implemented explicitly, so `Product` gets no new public member, and a `Map` method of your own does not clash with it. `ProductMapper.ToProduct` can be passed as a mapping function, `AsEnumerable(ProductMapper.ToProduct)`, and `record.ToProduct()` works inside your own reader loop. The method looks up the column ordinals by name for every row, so it does not depend on the column order and stays correct when one type is read by different queries.
 
-A class is created through its parameterless constructor, a record through the constructor that takes the most of its properties. Every other property that the generated code can set, inherited ones included, is set from its column. Properties that it cannot set (computed, get-only, private setter, static) are not mapped, nor are properties marked `[NotMapped]`. Such a property that is `required`, or a constructor parameter of a record, gets the default value of its type. A type that a mapper cannot create is error [`ADONET006`](ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper).
+A class or struct is created through its parameterless constructor, a record (also a `record struct`) through the constructor that takes the most of its properties. Every other property that the generated code can set, inherited ones included, is set from its column. Properties that it cannot set (computed, get-only, private setter, static) are not mapped, nor are properties marked `[NotMapped]`. Such a property that is `required`, or a constructor parameter of a record, gets the default value of its type. A type that a mapper cannot create is error [`ADONET006`](ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper).
 
 `Columns` describes the columns `Map` reads, in the same order: one `MappedColumn(Name, Type, Nullable)` per property, with the column name from `[Column]` or the naming convention, the property type without `Nullable<>`, and whether the property accepts `NULL`. For `Product` above it holds `("Id", typeof(int), false)`, `("Name", typeof(string), false)`, `("Price", typeof(decimal), false)` and `("Discontinued", typeof(bool), false)`. The read methods check it against the result before the first row; see [Checking the result](MAPPING.md#checking-the-result).
 
 The generated `ProductMapper` is `public`, or `internal` when the type is. When types in one namespace have the same name, because they are nested in different types, their mappers are named after the containing types too: `Orders.Line` gets `Orders_LineMapper`.
+
+## Structs
+
+A small type that you read many of can be a struct, which saves an allocation for each row. A `readonly record struct` is as short as a record:
+
+```csharp
+using Microsoft.Data.Sqlite;
+using Net.Code.ADONet;
+
+using var db = new Db("Data Source=:memory:", SqliteFactory.Instance);
+db.Execute("CREATE TABLE Reading (Id INTEGER, Celsius REAL)");
+db.Execute("INSERT INTO Reading VALUES (1, 20.5), (2, 21.5)");
+
+Console.WriteLine(db.Sql("SELECT * FROM Reading").AsEnumerable<Reading>().Average(r => r.Celsius)); // 21
+Console.WriteLine(db.SelectOne<Reading>(9)); // Reading { Id = 0, Celsius = 0 }
+
+[MapFromDataRecord]
+public readonly partial record struct Reading(int Id, double Celsius);
+```
+
+A struct is never `null`: where there is no row, as for the 9 above, `SelectOne<T>` and `FirstOrDefault()` give its default value. To see the difference, use `AsEnumerable<Reading>().Cast<Reading?>().FirstOrDefault()`, or a class.
 
 ## `partial` and ADONET002
 

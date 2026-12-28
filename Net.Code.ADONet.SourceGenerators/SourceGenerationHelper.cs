@@ -296,6 +296,8 @@ namespace Net.Code.ADONet.SourceGenerators
                 return "it, or a type that contains it, is generic. Use a type without type parameters, or a mapping function.";
             if (SelfAndContainingTypes(type).Any(t => !IsAccessible(t) || t is INamedTypeSymbol { IsFileLocal: true }))
                 return "it, or a type that contains it, is private, protected or local to its file. Make it public or internal.";
+            if (type.IsRefLikeType)
+                return "it is a ref struct, which cannot be in a list. Remove ref, or read the rows with a data reader.";
             if (type.IsStatic)
                 return "it is static, so there is nothing to create. Remove the attribute.";
             if (type.IsAbstract)

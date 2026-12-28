@@ -67,7 +67,7 @@ public static class DbExtensions
         public IAsyncEnumerable<T> SelectAllAsync<T>(DbTransaction? transaction, CancellationToken cancellationToken = default) where T : IMapToTable<T> => db.Sql(QueryFactory<T>.SELECTALL(db.MappingConvention)).InTransactionOrNot(transaction).AsEnumerableAsync<T>(cancellationToken);
 
         /// <summary>
-        /// Select a single item.
+        /// Select a single item. Without a row, the result is null, or for a struct its default value.
         /// </summary>
         public T? SelectOne<T>(object key) where T : IMapToTable<T> => db.SelectOne<T>(key, null);
         /// <summary>
@@ -79,7 +79,7 @@ public static class DbExtensions
             .WithKey(QueryFactory<T>.ToKey(key))
             .AsEnumerable<T>().FirstOrDefault();
         /// <summary>
-        /// Select a single item.
+        /// Select a single item. Without a row, the result is null, or for a struct its default value.
         /// </summary>
         public ValueTask<T?> SelectOneAsync<T>(object key, CancellationToken cancellationToken = default) where T : IMapToTable<T> => db.SelectOneAsync<T>(key, null, cancellationToken);
         /// <summary>

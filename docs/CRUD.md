@@ -7,7 +7,7 @@ For simple tables, the CRUD helpers write the SQL for you from the type: one tab
 | `Insert(items)`, `InsertAsync(items)` | `INSERT INTO T (...) VALUES (...)` per item |
 | `Update(items)`, `UpdateAsync(items)` | `UPDATE T SET ... WHERE key = ...` per item; returns the number of rows updated |
 | `Delete(items)`, `DeleteAsync(items)` | `DELETE FROM T WHERE key = ...` per item |
-| `SelectOne<T>(key)`, `SelectOneAsync<T>(key)` | `SELECT ... FROM T WHERE key = ...`; `null` when there is no row |
+| `SelectOne<T>(key)`, `SelectOneAsync<T>(key)` | `SELECT ... FROM T WHERE key = ...`; `null` when there is no row (for a [struct](SOURCE_GENERATOR.md#structs): its default value) |
 | `SelectAll<T>()`, `SelectAllAsync<T>()` | `SELECT ... FROM T` |
 | `Count<T>()`, `CountAsync<T>()` | `SELECT COUNT(*) FROM T` |
 

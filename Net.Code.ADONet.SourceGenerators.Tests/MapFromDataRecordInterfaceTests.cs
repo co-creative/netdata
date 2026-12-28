@@ -77,6 +77,49 @@ public class MapFromDataRecordInterfaceTests
     }
 
     [Test]
+    [Arguments("public partial struct Person { public int Id { get; set; } public string? Name { get; set; } }")]
+    [Arguments("public readonly partial struct Person { public int Id { get; init; } public string? Name { get; init; } public string Upper => Name!.ToUpper(); }")]
+    [Arguments("public partial struct Person { public Person() { } public required int Id { get; set; } = 3; public string? Name { get; set; } }")]
+    [Arguments("public partial record struct Person(int Id, string? Name);")]
+    [Arguments("public readonly partial record struct Person(int Id, string? Name);")]
+    [Arguments("public partial record struct Person(int Id) { public string? Name { get; init; } }")]
+    [Arguments("public partial record struct Person { public int Id { get; set; } public string? Name { get; set; } }")]
+    [Arguments("internal partial struct Person { public int Id { get; internal set; } public string? Name { get; set; } }")]
+    public async Task Structs_ImplementTheInterface(string declaration)
+    {
+        var (assembly, diagnostics) = Generated.Compile($$"""
+            using Net.Code.ADONet;
+            namespace My.Namespace;
+
+            [MapFromDataRecord]
+            {{declaration}}
+
+            {{Reader}}
+            """);
+        await Assert.That(diagnostics).IsEmpty();
+
+        var person = assembly.GetType("My.Namespace.Person", throwOnError: true)!;
+        await Assert.That(person.IsValueType).IsTrue();
+        await Assert.That(person.GetInterfaces().Select(i => i.Name)).Contains("IMapToTable`1");
+        var p = Generated.Read(assembly, person, Row(2, "Bob"));
+        await Assert.That(person.GetProperty("Id")!.GetValue(p)).IsEqualTo(2);
+        await Assert.That(person.GetProperty("Name")!.GetValue(p)).IsEqualTo("Bob");
+    }
+
+    [Test]
+    public async Task StructThatIsNotPartial_Reports_ADONET002()
+    {
+        var (_, diagnostics) = Generated.Compile("""
+            using Net.Code.ADONet;
+            namespace My.Namespace;
+
+            [MapFromDataRecord]
+            public struct Person { public int Id { get; set; } }
+            """);
+        await Assert.That(diagnostics.Select(d => d.Id)).IsEquivalentTo(["ADONET002"]);
+    }
+
+    [Test]
     [Arguments("public partial class Outer")]
     [Arguments("public static partial class Outer")]
     [Arguments("public partial record Outer")]
@@ -233,6 +276,9 @@ public class MapFromDataRecordInterfaceTests
     [Arguments("public partial record Person<T>(int Id);")]
     [Arguments("public partial class Person(int id) { public int Id { get; } = id; }")]
     [Arguments("public partial class Person { private Person() { } public int Id { get; set; } }")]
+    [Arguments("public ref partial struct Person { public int Id { get; set; } }")]
+    [Arguments("public readonly partial struct Person(int id) { public int Id { get; } = id; }")]
+    [Arguments("public partial struct Person<T> { public int Id { get; set; } }")]
     public async Task TypeThatCannotBeCreated_Reports_ADONET006_AndOtherTypesKeepTheirMapper(string declaration)
     {
         var source = $$"""

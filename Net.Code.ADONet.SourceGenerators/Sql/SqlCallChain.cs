@@ -168,6 +168,6 @@ internal static class SqlCallChain
         }
 
         var mapped = type.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, symbols.MapFromDataRecord));
-        return mapped && (type.TypeKind == TypeKind.Class || type.IsRecord) ? type : null;
+        return mapped && type.TypeKind is TypeKind.Class or TypeKind.Struct ? type : null;
     }
 }
