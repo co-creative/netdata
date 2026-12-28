@@ -104,6 +104,7 @@ public class CommandLineTests
     [Arguments("mysql", "Server=db1.example,db2.example;Uid=appuser;Pwd=S3cret!pw", "db2.example appuser S3cret!pw")]
     [Arguments("oracle", "Data Source=db1.example:1521/SHOP;User Id=appuser;Password=S3cret!pw", "db1.example appuser S3cret!pw")]
     [Arguments("oracle", "Data Source=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=db1.example)(PORT=1521))(CONNECT_DATA=(SERVICE_NAME=SHOP)));User Id=appuser;Password=S3cret!pw", "db1.example appuser S3cret!pw")]
+    [Arguments("db2", "Server=db1.example;Database=SHOP;User ID=on;PWD=1234567;Connect Timeout=5", "db1.example on 1234567")]
     [Arguments("db2", "Server=db1.example:50000;Database=SHOP;UID=appuser;Password=S3cret!pw;Connect Timeout=5", "db1.example appuser S3cret!pw")]
     public async Task Each_provider_removes_its_connection_details(string provider, string connectionString, string message)
     {

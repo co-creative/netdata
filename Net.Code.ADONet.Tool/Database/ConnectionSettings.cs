@@ -112,8 +112,8 @@ internal sealed partial class ConnectionSettings
             default:
                 // DB2's driver, which knows the names of the settings, is not loaded yet
                 var db2 = new DbConnectionStringBuilder { ConnectionString = connectionString };
-                values = [.. db2.Keys.Cast<string>().Where(k => !k.Equals("database", StringComparison.OrdinalIgnoreCase)).Select(k => db2[k] as string)
-                    .Where(v => v is not null && !IsPlainSetting().IsMatch(v)), .. db2.TryGetValue("server", out var server) ? HostsOf((string)server) : []];
+                values = [.. db2.Keys.Cast<string>().Where(k => !k.Equals("database", StringComparison.OrdinalIgnoreCase)).Select(k => (Key: k, Value: db2[k] as string))
+                    .Where(s => s.Value is not null && (IsCredential().IsMatch(s.Key) || !IsPlainSetting().IsMatch(s.Value))).Select(s => s.Value), .. db2.TryGetValue("server", out var server) ? HostsOf((string)server) : []];
                 break;
         }
         // the longest first, so that a value that contains another is removed whole
@@ -131,6 +131,9 @@ internal sealed partial class ConnectionSettings
 
     [GeneratedRegex(@"HOST\s*=\s*([^)\s]+)", RegexOptions.IgnoreCase)]
     private static partial Regex HostInDescriptor();
+
+    [GeneratedRegex("password|pwd|uid|user", RegexOptions.IgnoreCase)]
+    private static partial Regex IsCredential();
 
     /// <summary>A number or a switch, which can also be a part of a message.</summary>
     [GeneratedRegex("^(\\d+|true|false|yes|no|on|off)$", RegexOptions.IgnoreCase)]
