@@ -12,12 +12,12 @@
     <PackageId>Net.Code.ADONet.Tool</PackageId>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Title>netsql</Title>
-    <Description>The netsql command: the facts of a SQL Server or PostgreSQL database that SQL in C# code depends on. Write the schema as JSON, describe the parameters and result columns of a query, write the record that reads it, and check the constant SQL of a project that uses Net.Code.ADONet. netsql mcp runs the same operations for AI agents (Model Context Protocol). It never runs the SQL it is given.</Description>
+    <Description>The netsql command: the facts of a database that SQL in C# code depends on, for SQL Server, PostgreSQL, SQLite, MySQL, Oracle and DB2. Write the schema as JSON, describe the parameters and result columns of a query, write the record that reads it, and check the constant SQL of a project that uses Net.Code.ADONet. netsql mcp runs the same operations for AI agents (Model Context Protocol). It never runs the SQL it is given.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://co-creative.github.io/netdata/CLI.html</PackageProjectUrl>
     <!-- There is no earlier version on nuget.org, and a tool has no public API to compare. -->
     <DisablePackageBaselineValidation>true</DisablePackageBaselineValidation>
-    <PackageTags>ado.net;sql;sqlserver;postgresql;cli;dotnet-tool;mcp</PackageTags>
+    <PackageTags>ado.net;sql;sqlserver;postgresql;sqlite;mysql;oracle;db2;cli;dotnet-tool;mcp</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Net.Code.ADONet.Tool.Tests" />
@@ -41,7 +41,20 @@
     <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="ModelContextProtocol" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="MySqlConnector" />
     <PackageReference Include="Npgsql" />
+    <PackageReference Include="Oracle.ManagedDataAccess.Core" GeneratePathProperty="true" />
     <PackageReference Include="System.CommandLine" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Oracle's license asks for a copy of it with every distribution of the driver. -->
+    <None Include="$(PkgOracle_ManagedDataAccess_Core)/LICENSE.txt" Pack="true" PackagePath="licenses/Oracle.ManagedDataAccess.Core.txt" Visible="false" />
+  </ItemGroup>
+  <!-- SQLite's native library for platforms where a .NET tool cannot run. -->
+  <Target Name="RemoveOtherPlatforms" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)', '^(android|browser|ios|iossimulator|maccatalyst|tvos)'))" />
+    </ItemGroup>
+  </Target>
 </Project>

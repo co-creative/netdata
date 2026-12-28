@@ -17,7 +17,7 @@ internal static class DatabaseTools
     /// <summary>The most tables <c>db_schema</c> describes in one result.</summary>
     internal const int MaxTables = 50;
 
-    private const string SqlDescription = "The SQL, with named parameters (@name). It is analysed, never executed.";
+    private const string SqlDescription = "The SQL, with named parameters (@name; :name for Oracle). It is analysed, never executed.";
     private const string TypesDescription = "Database types of parameters the database cannot deduce, as name=type, such as id=int.";
 
     [McpServerTool(Name = "db_schema", Title = "Tables and columns", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]

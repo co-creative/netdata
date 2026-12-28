@@ -32,7 +32,8 @@ internal static class NetsqlCommandLine
     }
 
     private static RootCommand Build(ToolEnvironment environment) => new(
-        "netsql asks a SQL Server or PostgreSQL database about its schema and your SQL. It never runs the SQL it is given.\n\n" +
+        "netsql asks a database about its schema and your SQL. It never runs the SQL it is given.\n\n" +
+        $"Databases: {ConnectionSettings.Supported}.\n\n" +
         $"The connection string comes from the environment variable {ConnectionSettings.DefaultConnectionVariable}, the provider from --provider or {ConnectionSettings.ProviderVariable}.")
     {
         Schema(environment),
@@ -236,7 +237,7 @@ internal static class NetsqlCommandLine
     {
         private readonly Option<string?> _provider = new("--provider")
         {
-            Description = $"{ConnectionSettings.SqlServer} or {ConnectionSettings.PostgreSql}. Default: the environment variable {ConnectionSettings.ProviderVariable}.",
+            Description = $"{ConnectionSettings.Supported}. Default: the environment variable {ConnectionSettings.ProviderVariable}.",
             HelpName = "name",
         };
 

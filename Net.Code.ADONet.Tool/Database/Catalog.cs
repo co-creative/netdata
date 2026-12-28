@@ -10,10 +10,13 @@ internal sealed partial record CatalogKeyColumn(string Schema, string Table, str
 
 /// <summary>A column of a foreign key.</summary>
 [MapFromDataRecord]
-internal sealed partial record CatalogReference(long Constraint, string Schema, string Table, string Name, string ReferencedSchema, string ReferencedTable, string ReferencedName, int Position);
+internal sealed partial record CatalogReference(string Constraint, string Schema, string Table, string Name, string ReferencedSchema, string ReferencedTable, string ReferencedName, int Position);
 
 internal static class Catalog
 {
+    /// <summary>For a database whose catalog has other numeric types than the records above; their mappers know the names of the columns.</summary>
+    public static readonly DbConfig AnyNumber = new(_ => { }, new MappingConvention(name => name, '@')) { AllowNarrowingConversions = true };
+
     /// <summary>
     /// Runs the provider's three catalog queries and puts the rows together. The order does not depend on the database's
     /// collation, and foreign keys have no name: SQL Server makes up a different one in every database.

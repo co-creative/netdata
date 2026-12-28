@@ -51,7 +51,7 @@ Microsoft.Data.SqlClient 7 moved Entra ID (Azure AD) authentication to a separat
 
 ## The netsql tool
 
-[`netsql`](CLI.md) is a separate package, `Net.Code.ADONet.Tool`. It shows the schema of a SQL Server or PostgreSQL database, writes the record that reads a query, and checks the SQL in a project against the database. It is optional: your project does not reference it.
+[`netsql`](CLI.md) is a separate package, `Net.Code.ADONet.Tool`. It shows the schema of your database, writes the record that reads a query, and checks the SQL in a project against the database. It is optional: your project does not reference it.
 
 ```sh
 dotnet tool install -g Net.Code.ADONet.Tool --version {{version}}

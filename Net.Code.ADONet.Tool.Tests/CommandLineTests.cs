@@ -22,7 +22,7 @@ public class CommandLineTests
     [Arguments("schema", "--unknown")]
     [Arguments("unknown")]
     [Arguments("record")]
-    [Arguments("schema", "--provider", "mysql")]
+    [Arguments("schema", "--provider", "access")]
     [Arguments("describe")]
     [Arguments("describe", "SELECT 1", "--file", "x.sql")]
     [Arguments("describe", "--file", "does-not-exist.sql")]
@@ -45,8 +45,8 @@ public class CommandLineTests
     [Test]
     public async Task An_unsupported_provider_names_the_supported_ones()
     {
-        var result = await _netsql.RunAsync("schema", "--provider", "mysql");
-        await Assert.That(result.Err).Contains("sqlserver").And.Contains("postgresql");
+        var result = await _netsql.RunAsync("schema", "--provider", "access");
+        await Assert.That(result.Err).Contains("sqlserver, postgresql, sqlite, mysql, oracle or db2");
     }
 
     [Test]
@@ -65,6 +65,11 @@ public class CommandLineTests
     [Arguments("sqlserver", "Server=x;Pasword=S3cret!pw")]
     [Arguments("sqlserver", "Server=x;Password=ab;S3cret!pw")]
     [Arguments("postgresql", "Host=x;Port=S3cret!pw")]
+    [Arguments("sqlite", "Data Source=x;Pasword=S3cret!pw")]
+    [Arguments("mysql", "Server=x;Port=S3cret!pw")]
+    [Arguments("oracle", "Data Source=x;Pasword=S3cret!pw")]
+    [Arguments("oracle", "Data Source=x;Connection Timeout=S3cret!pw")]
+    [Arguments("db2", "Server=x;Password=ab;S3cret!pw")]
     public async Task An_invalid_connection_string_is_not_shown(string provider, string connectionString)
     {
         _netsql.Variables["NETSQL_CONNECTION"] = connectionString;
@@ -93,6 +98,62 @@ public class CommandLineTests
         await Assert.That(result.Err).Contains("Connecting to the database failed");
         await Assert.That(result.Err).DoesNotContain("S3cret").And.DoesNotContain("127.0.0.1").And.DoesNotContain("appuser");
     }
+
+    [Test]
+    [Arguments("sqlite", "Data Source=/secret/shop.db;Password=S3cret!pw", "file /secret/shop.db")]
+    [Arguments("mysql", "Server=db1.example,db2.example;Uid=appuser;Pwd=S3cret!pw", "db2.example appuser S3cret!pw")]
+    [Arguments("oracle", "Data Source=db1.example:1521/SHOP;User Id=appuser;Password=S3cret!pw", "db1.example appuser S3cret!pw")]
+    [Arguments("oracle", "Data Source=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=db1.example)(PORT=1521))(CONNECT_DATA=(SERVICE_NAME=SHOP)));User Id=appuser;Password=S3cret!pw", "db1.example appuser S3cret!pw")]
+    [Arguments("db2", "Server=db1.example:50000;Database=SHOP;UID=appuser;Password=S3cret!pw;Connect Timeout=5", "db1.example appuser S3cret!pw")]
+    public async Task Each_provider_removes_its_connection_details(string provider, string connectionString, string message)
+    {
+        var settings = ConnectionSettings.Read(_ => connectionString, null, provider);
+        await Assert.That(settings.Redact(message).Replace("file ", "").Replace(" ", "").Trim('*')).IsEqualTo("");
+        await Assert.That(settings.Redact("5 rows in SHOP")).IsEqualTo("5 rows in SHOP");
+    }
+
+    [Test]
+    public async Task A_missing_DB2_driver_says_how_to_get_it()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"netsql-{Guid.NewGuid():N}");
+        var error = await Assert.That(() => DB2DriverFile.Find(folder)).ThrowsExactly<NetsqlException>();
+        await Assert.That(error!.Message).Contains("Net.IBM.Data.Db2").And.Contains("NETSQL_DB2_DRIVER");
+    }
+
+    [Test]
+    public async Task The_newest_DB2_driver_that_runs_here_is_used()
+    {
+        var folder = Directory.CreateTempSubdirectory("netsql-");
+        try
+        {
+            var package = OperatingSystem.IsWindows() ? "net.ibm.data.db2" : OperatingSystem.IsMacOS() ? "net.ibm.data.db2-osx" : "net.ibm.data.db2-lnx";
+            foreach (var path in new[] { "9.0.0.400/lib/net8.0", "10.0.0.400/lib/net8.0", "10.0.0.400/lib/net10.0", "10.0.0.400/lib/netstandard2.1", "11.0.0.100/lib/net99.0" })
+            {
+                var lib = Directory.CreateDirectory(Path.Combine(folder.FullName, package, path));
+                await File.WriteAllTextAsync(Path.Combine(lib.FullName, "IBM.Data.Db2.dll"), "");
+            }
+            await Assert.That(DB2DriverFile.Find(folder.FullName).Replace('\\', '/')).EndsWith("10.0.0.400/lib/net10.0/IBM.Data.Db2.dll");
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    // Oracle ends a block comment at the first */, and other space than this can hide what follows from the check
+    [Arguments("SELECT 1 FROM dual", "SELECT")]
+    [Arguments(" -- a\n /* b */ (select 1 FROM dual)", "select")]
+    [Arguments("/* /* */ DROP TABLE t /* */ */", "DROP")]
+    [Arguments("/*+ x */WITH a AS (SELECT 1 FROM dual) SELECT 1 FROM a", "WITH")]
+    [Arguments("-- a\rDROP TABLE t", null)]
+    [Arguments("/* a", null)]
+    [Arguments("\u00a0DROP TABLE t", null)]
+    [Arguments("SELECT_1", null)]
+    [Arguments("\"SELECT\"", null)]
+    [Arguments("", null)]
+    public async Task The_first_word_is_the_one_that_Oracle_reads(string sql, string? expected)
+        => await Assert.That(OracleDatabase.FirstWord(sql)).IsEqualTo(expected);
 
     [Test]
     public async Task An_unexpected_error_shows_only_its_type()

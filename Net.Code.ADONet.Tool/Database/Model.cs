@@ -18,6 +18,18 @@ internal interface IDatabase
 
     /// <summary>The database type of a parameter whose value has this C# type (<c>int</c>, <c>DateOnly</c>), or null.</summary>
     string? ParameterType(string csharpType);
+
+    /// <summary>How the library compares column types with this database.</summary>
+    TypeRules TypeRules => TypeRules.Default;
+}
+
+/// <summary>What <c>DbConfig</c> of the library says about a database.</summary>
+/// <param name="Compares">Whether it compares column types at all (<c>CheckColumnTypes</c>).</param>
+/// <param name="AllowsNarrowing">Whether a number may be read into a smaller type (<c>AllowNarrowingConversions</c>).</param>
+/// <param name="ConvertsOffset">Whether the provider converts a value with an offset to a <c>DateTime</c>.</param>
+internal sealed record TypeRules(bool Compares, bool AllowsNarrowing = false, bool ConvertsOffset = false)
+{
+    public static readonly TypeRules Default = new(Compares: true);
 }
 
 /// <summary>A table or view. <paramref name="Kind"/> is <c>table</c> or <c>view</c>.</summary>
@@ -39,4 +51,8 @@ internal sealed record QueryParameter(string Name, string Type);
 /// A result column. <paramref name="CSharpType"/> is null when a generated mapper cannot read the type;
 /// <paramref name="Nullable"/> is null when the database does not guarantee either answer.
 /// </summary>
-internal sealed record QueryColumn(string Name, string Type, [property: JsonPropertyName("csharpType")] string? CSharpType, bool? Nullable);
+internal sealed record QueryColumn(string Name, string Type, [property: JsonPropertyName("csharpType")] string? CSharpType, bool? Nullable)
+{
+    /// <summary>The type of a parameter or column when the database does not tell it.</summary>
+    public const string Unknown = "unknown";
+}

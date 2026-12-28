@@ -53,6 +53,8 @@
   <ItemGroup Label="netsql: the latest Roslyn, unlike the source generator">
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.13.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.13.0" />
+    <!-- netsql reads internal types of this driver: a new version needs the integration tests -->
+    <PackageVersion Include="MySqlConnector" Version="3.1.0" />
     <PackageVersion Include="ModelContextProtocol" Version="2.5.0" />
     <PackageVersion Include="System.CommandLine" Version="3.0.1" />
   </ItemGroup>

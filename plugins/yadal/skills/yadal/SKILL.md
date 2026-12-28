@@ -147,7 +147,7 @@ At run time:
 
 ## Ask the database
 
-When the `netsql` tool or its MCP server is available, and the database is SQL Server or PostgreSQL, use it instead of guessing names, types and nullability. It never runs the SQL.
+When the `netsql` tool or its MCP server is available, use it instead of guessing names, types and nullability. It never runs the SQL.
 
 | Question | Command | MCP tool |
 |---|---|---|

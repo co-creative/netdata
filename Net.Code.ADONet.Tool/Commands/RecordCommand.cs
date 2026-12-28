@@ -37,7 +37,7 @@ internal static class RecordCommand
             if (column.Name is "" or "?column?") throw new NetsqlException($"Column {i + 1} has no name; add an alias (AS name).");
             if (!seen.Add(column.Name)) throw new NetsqlException($"Column {i + 1} has the same name as an earlier column, '{column.Name}'; add an alias (AS name).");
             if (column.CSharpType is null)
-                throw new NetsqlException($"Column '{column.Name}' has type {column.Type}, which a generated mapper cannot read; convert it in the SQL, or leave it out.");
+                throw new NetsqlException($"Column '{column.Name}' has {(column.Type == QueryColumn.Unknown ? "an unknown type; give it one in the SQL, with CAST" : $"type {column.Type}, which a generated mapper cannot read; convert it in the SQL, or leave it out")}.");
         }
 
         var properties = PropertyNames(name, columns);

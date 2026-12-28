@@ -1,6 +1,6 @@
 # The netsql command
 
-`netsql` is a .NET tool that asks your database what your SQL needs to know: which columns a table has, what type a parameter must be, which result columns can be `NULL`. It writes the record that reads a query, and checks the SQL in a project against the real schema. It works with SQL Server and PostgreSQL.
+`netsql` is a .NET tool that asks your database what your SQL needs to know: which columns a table has, what type a parameter must be, which result columns can be `NULL`. It writes the record that reads a query, and checks the SQL in a project against the real schema. It works with SQL Server, PostgreSQL, SQLite, MySQL, Oracle and DB2.
 
 It never runs the SQL you give it. The database only analyses the text; see [What it does with your SQL](#what-it-does-with-your-sql).
 
@@ -22,7 +22,7 @@ The connection string comes from an environment variable, never from an argument
 | What | Where |
 |---|---|
 | Connection string | `NETSQL_CONNECTION`, or the variable that `--connection-env <name>` names |
-| Provider | `--provider sqlserver` or `--provider postgresql`, or else the variable `NETSQL_PROVIDER` |
+| Provider | `--provider` with `sqlserver`, `postgresql`, `sqlite`, `mysql`, `oracle` or `db2`, or else the variable `NETSQL_PROVIDER` |
 
 ```sh
 export NETSQL_PROVIDER=postgresql
@@ -33,6 +33,12 @@ netsql schema
 In PowerShell: `$env:NETSQL_CONNECTION = "..."`. The password, the user and the server name are removed from error messages.
 
 Use a login that can only read. The tool needs no more than that, except on SQL Server, which describes an `INSERT`, `UPDATE` or `DELETE` only for a login that may run it.
+
+The connection string is the one of the .NET driver: Microsoft.Data.SqlClient, Npgsql, Microsoft.Data.Sqlite, MySqlConnector, Oracle.ManagedDataAccess or IBM.Data.Db2. SQLite needs a file (`Data Source=shop.db`), which the tool opens read-only.
+
+### The DB2 driver
+
+IBM's driver is not a part of the tool: it is large, and has a license of its own. `netsql` takes the newest one in the NuGet packages folder of your machine, which has it when you have restored a project with the package `Net.IBM.Data.Db2` (Windows), `Net.IBM.Data.Db2-lnx` (Linux) or `Net.IBM.Data.Db2-osx` (macOS). To use another one, set `NETSQL_DB2_DRIVER` to the path of `IBM.Data.Db2.dll`. On Linux, the driver needs the system library libxml2.
 
 ## Commands
 
@@ -76,7 +82,7 @@ netsql schema --table "Order*" --output schema.json
 }
 ```
 
-`generated` is `true` for a value the database makes itself: an identity, a sequence, a computed column or a `rowversion`. `nullable` is `null` for a view column of PostgreSQL, which does not know it. The document has no server name, database name or time, and its order is fixed, so you can check it in: it changes only when the schema does.
+`generated` is `true` for a value the database makes itself: an identity, a sequence, a computed column or a `rowversion`. `nullable` is `null` for a view column of PostgreSQL, SQLite, Oracle and DB2, where it is not known. Without a database in the connection string, `schema` on MySQL lists all of them. The document has no server name, database name or time, and its order is fixed, so you can check it in: it changes only when the schema does.
 
 ## describe
 
@@ -99,6 +105,15 @@ A column has its name, database type, C# type, and whether it can be `NULL`: `no
 
 When the database cannot deduce the type of a parameter, supply it: `--parameter total=decimal(9,2)`, repeated for more.
 
+Not every database tells as much:
+
+| Database | What to know |
+|---|---|
+| SQLite | A parameter has no type: `unknown`. The type of a column is its declared type, which SQLite does not enforce; that of an expression is `unknown`, except for `COUNT`, `CAST`, a literal and some functions. |
+| MySQL | Where MySQL cannot deduce the type of a parameter, it takes text (`varchar`). |
+| Oracle | The type of a parameter is `unknown`. |
+| DB2 | The type of a parameter is `unknown`, but DB2 can ask for it. One statement at a time. |
+
 ## record
 
 ```sh
@@ -114,7 +129,7 @@ namespace Shop;
 public partial record Product(int Id, decimal? UnitPrice);
 ```
 
-The record reads the query as it is. This example runs in the [playground](https://co-creative.github.io/netdata/playground/?sample=cli/record), against SQLite; `netsql` itself needs a connection to SQL Server or PostgreSQL, so it does not run in the browser:
+The record reads the query as it is. This example runs in the [playground](https://co-creative.github.io/netdata/playground/?sample=cli/record), against SQLite; `netsql` itself does not run in the browser:
 
 ```csharp
 using Microsoft.Data.Sqlite;
@@ -163,7 +178,9 @@ SQL that cannot be checked is listed with the reason, and is not a problem. Limi
 - A nullable column stays nullable for the database when the query filters it (`WHERE Total IS NOT NULL`). Use `ISNULL` (SQL Server) or `COALESCE` with a constant (`COALESCE(Total, 0)`), or a nullable property.
 - An expression is reported only when it is certain that it can be `NULL`, such as a `SUM` without `GROUP BY`, which is `NULL` when there are no rows. `COUNT(*)` never is, and of most other expressions the database does not know it. So a `SUM` with `GROUP BY` over a nullable column is not reported, nor is a column that gets its name from such an expression in a subquery or common table expression.
 - Types are compared by the default rules, also when the application sets `AllowNarrowingConversions` or `CheckColumnTypes` on its own `DbConfig`.
-- PostgreSQL reports a temporary table as a table that does not exist, so SQL that uses one is reported as rejected.
+- On SQLite the types are not compared, and on Oracle a number that may not fit is not reported, as in the library.
+- PostgreSQL, SQLite, MySQL, Oracle and DB2 report a temporary table that the application creates in another statement as a table that does not exist, so SQL that uses one is reported as rejected.
+- On MySQL, SQL with a user variable (`SET @row = 0`) is not checked.
 
 The project must be restored and must compile. `check` evaluates the project's build files, as `dotnet build` does, so run it only on code you trust. The connection string is removed from the environment first.
 
@@ -193,5 +210,9 @@ Results go to standard output. With exit code 2 there is one line on standard er
 |---|---|
 | SQL Server | `sp_describe_undeclared_parameters` and `sp_describe_first_result_set`, which take the SQL as a string and only analyse it. |
 | PostgreSQL | The statement is prepared and described, never bound or executed, in a read-only transaction that is rolled back. |
+| SQLite | The statement is compiled (`sqlite3_prepare_v2`), never stepped, on a file that is opened read-only. `PRAGMA` and `ATTACH`, which can run while they are compiled, are refused. |
+| MySQL | The statement is prepared, never executed. |
+| Oracle | `DBMS_SQL.PARSE` and `DBMS_SQL.DESCRIBE_COLUMNS3`. `PARSE` would run DDL, so the tool sends only queries, `INSERT`, `UPDATE`, `DELETE`, `MERGE` and PL/SQL blocks, and refuses everything else. |
+| DB2 | The statement is prepared and described (`CommandBehavior.SchemaOnly`), never executed, in a transaction that is rolled back. |
 
 So `netsql describe "DROP TABLE Orders"` leaves the table alone. The only queries the tool runs are its own, on the system catalog.

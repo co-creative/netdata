@@ -12,7 +12,6 @@ it is picked up. Remove an entry when its change is created.
   `netsql schema` writes: tables, columns, types, nullability. This means resolving SQL
   ourselves, so wait until `netsql check`, which asks the database, turns out not to be enough. `netsql check` could also
   report query plans (full scans).
-- **`netsql` for SQLite, MySQL and Oracle**, now that SQL Server and PostgreSQL have proven the design.
 - **`netsql query` and `netsql console`.** Run SQL from the command line, for people only, never over MCP. Rebuild them
   from `jhgbrt/SqlConsole`: the `GO` splitter and its tests, the console, and table and CSV output.
   Do not copy its retry, which runs the whole input again after an error and can repeat an `INSERT`. Connection strings

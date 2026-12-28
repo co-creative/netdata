@@ -33,6 +33,7 @@ internal static class CheckCommand
         var notChecked = new List<CheckMessage>();
         var described = new Dictionary<string, (QueryDescription? Query, NetsqlException? Error)>(StringComparer.Ordinal);
         var count = 0;
+        var rules = database.TypeRules;
         foreach (var use in uses.OrderBy(u => u.File, StringComparer.Ordinal).ThenBy(u => u.Line))
         {
             CheckMessage Message(string kind, string message)
@@ -79,8 +80,9 @@ internal static class CheckCommand
                 {
                     if (column.Nullable is true && property.RejectsNull)
                         problems.Add(Message(NullableColumn, $"Column '{column.Name}' can be NULL, but {type.Name}.{property.Name} is not nullable."));
-                    if (ClrTypes.Find(column.CSharpType) is { } from && property.Type is { } to
-                        && (!MappingValidation.IsCompatible(from, to) || MappingValidation.IsNarrowing(from, to) || !MappingValidation.IsReadableDate(from, to)))
+                    if (rules.Compares && ClrTypes.Find(column.CSharpType) is { } from && property.Type is { } to
+                        && (!MappingValidation.IsCompatible(from, to) || (!rules.AllowsNarrowing && MappingValidation.IsNarrowing(from, to))
+                            || !MappingValidation.IsReadableDate(from, to, rules.ConvertsOffset)))
                         problems.Add(Message(ColumnType, $"Column '{column.Name}' is {column.Type}{(column.Type == column.CSharpType ? "" : $" ({column.CSharpType})")}, which does not fit {type.Name}.{property.Name} ({property.TypeName})."));
                 }
             }

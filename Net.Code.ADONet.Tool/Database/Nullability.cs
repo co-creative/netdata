@@ -5,11 +5,12 @@ using Net.Code.ADONet.SourceGenerators.Sql;
 namespace Net.Code.ADONet.Tool.Database;
 
 /// <summary>
-/// SQL Server reports that nearly every expression can be NULL, also <c>COUNT(*)</c> and <c>CAST(Id AS bigint)</c> of a
-/// column that is not null. This corrects its answer from the text of the select list: an expression that is never NULL is
-/// not null, another one is unknown, and only a column and an aggregate over the whole table keep the answer of SQL Server.
+/// A database reports that an expression can be NULL when it does not know it: SQL Server also <c>COUNT(*)</c> and
+/// <c>CAST(Id AS bigint)</c> of a column that is not null. This corrects its answer from the text of the select list: an
+/// expression that is never NULL is not null, another one is unknown, and only a column and an aggregate over the whole
+/// table keep the answer of the database.
 /// </summary>
-internal static class SqlServerNullability
+internal static class Nullability
 {
     private enum Answer { AsReported, Unknown, NotNull }
 
@@ -20,18 +21,46 @@ internal static class SqlServerNullability
     private static readonly HashSet<string> NullWithoutRows = new(StringComparer.OrdinalIgnoreCase)
         { "SUM", "MIN", "MAX", "AVG", "STRING_AGG", "STDEV", "STDEVP", "VAR", "VARP" };
 
-    /// <summary>The columns, with what the select list says about those that SQL Server reports as nullable.</summary>
-    public static IReadOnlyList<QueryColumn> Correct(SqlText sql, IReadOnlyList<QueryColumn> columns)
+    /// <summary>The columns, with what the select list says about those that the database reports as nullable.</summary>
+    /// <remarks>Where the select list is not certain, SQL Server is right about most columns; for the others, see <see cref="CorrectOrUnknown"/>.</remarks>
+    public static IReadOnlyList<QueryColumn> Correct(SqlText sql, IReadOnlyList<QueryColumn> columns) => TryCorrect(sql, columns) ?? columns;
+
+    /// <summary>As <see cref="Correct"/>, but a nullable column is unknown when the select list is not certain.</summary>
+    public static IReadOnlyList<QueryColumn> CorrectOrUnknown(SqlText sql, IReadOnlyList<QueryColumn> columns)
+        => TryCorrect(sql, columns) ?? [.. columns.Select(c => c.Nullable is true ? c with { Nullable = null } : c)];
+
+    /// <summary>
+    /// The expression of each column, without its alias, or null for a column that comes from a <c>*</c>. An empty list when
+    /// the first statement is not a query. For a set operation these are the expressions of its first part.
+    /// </summary>
+    public static IReadOnlyList<List<SqlToken>?> Expressions(SqlText sql, int columns)
     {
-        if (!sql.IsWellFormed || columns.All(c => c.Nullable is not true) || FirstQuery(sql.Tokens) is not { } query || HasOtherColumns(query)) return columns;
+        if (!sql.IsWellFormed || FirstQuery(sql.Tokens) is not { } query || Selects(query) is not [var select, ..]) return [];
+        var items = SelectList.Items(query, select);
+        var firstStar = items.FindIndex(SelectList.IsStar);
+        var lastStar = items.FindLastIndex(SelectList.IsStar);
+        if (firstStar < 0 ? items.Count != columns : items.Count - 1 > columns) return [];
+        return [.. Enumerable.Range(0, columns).Select(i =>
+            firstStar < 0 || i < firstStar ? WithoutAlias(items[i])
+            : i - (columns - items.Count) > lastStar ? WithoutAlias(items[i - (columns - items.Count)])
+            : null)];
+    }
+
+    /// <summary>Whether the select list groups: without it, an aggregate gives a row when there are none.</summary>
+    public static bool HasGroupBy(SqlText sql) => sql.Tokens.Any(t => t.IsKeyword("GROUP"));
+
+    private static IReadOnlyList<QueryColumn>? TryCorrect(SqlText sql, IReadOnlyList<QueryColumn> columns)
+    {
+        if (columns.All(c => c.Nullable is not true)) return columns;
+        if (!sql.IsWellFormed || FirstQuery(sql.Tokens) is not { } query || HasOtherColumns(query)) return null;
 
         var answers = new List<Answer[]>();
         foreach (var select in Selects(query))
         {
-            if (AnswersOf(query, select, columns) is not { } found) return columns;
+            if (AnswersOf(query, select, columns) is not { } found) return null;
             answers.Add(found);
         }
-        if (answers.Count == 0) return columns;
+        if (answers.Count == 0) return null;
         return [.. columns.Select((c, i) => c.Nullable is not true ? c : c with
         {
             Nullable = answers.All(a => a[i] is Answer.AsReported) ? true : answers.All(a => a[i] is Answer.NotNull) ? false : null
@@ -188,7 +217,7 @@ internal static class SqlServerNullability
 
     /// <summary>
     /// Whether a subquery or a common table expression can give the name to an expression, directly or through another name.
-    /// SQL Server then calls the column nullable because of the expression.
+    /// The database then calls the column nullable because of the expression.
     /// </summary>
     private static bool IsExpression(string name, ImmutableArray<SqlToken> all, HashSet<string> seen)
     {
@@ -235,7 +264,7 @@ internal static class SqlServerNullability
         return position < items.Count && !items.Exists(SelectList.IsStar) ? WithoutAlias(items[position]) : null;
     }
 
-    private static int CloseOf(List<SqlToken> tokens, int open)
+    public static int CloseOf(List<SqlToken> tokens, int open)
     {
         var depth = 0;
         for (var i = open; i < tokens.Count; i++)

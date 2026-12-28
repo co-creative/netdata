@@ -12,17 +12,17 @@ namespace Net.Code.ADONet.Tests.Integration
         {
             ["SqlServer"] = @$"Data Source=127.0.0.1;Initial Catalog={DatabaseName};User Id=sa;Password={Password};Encrypt=false",
             ["SqlServerMaster"] = @$"Data Source=127.0.0.1;Initial Catalog=master;User Id=sa;Password={Password};Encrypt=false",
-            ["Oracle"] = @$"Data Source=localhost:1521/FREE;User ID={DatabaseName};Password=P_ssw0rd_1",
-            ["OracleMaster"] = $@"Data Source=localhost:1521/FREE;DBA Privilege=SYSDBA;User Id=SYS;Password={Password}",
+            ["Oracle"] = @$"Data Source=127.0.0.1:1521/FREE;User ID={DatabaseName};Password=P_ssw0rd_1",
+            ["OracleMaster"] = $@"Data Source=127.0.0.1:1521/FREE;DBA Privilege=SYSDBA;User Id=SYS;Password={Password}",
             ["SqLite"] = @"Data Source=:memory:",
             ["SqLiteMaster"] = @"Data Source=:memory:",
             ["MSSqLite"] = @"Data Source=:memory:",
             ["MSSqLiteMaster"] = @"Data Source=:memory:",
-            ["MySql"] = $@"Server=localhost;Database={DatabaseName};Uid=root;Pwd=root;",
-            ["MySqlMaster"] = $@"Server=localhost;Uid=root;Pwd=root;",
-            ["PostgreSql"] = $@"Server=localhost;Port=5432;Database={DatabaseName.ToLower()};User ID=postgres;Password={Password}",
-            ["PostgreSqlMaster"] = $@"Server=localhost;Port=5432;User ID=postgres;Password={Password}",
-            // not localhost: with wslc, the driver connects but gets no answer
+            ["MySql"] = $@"Server=127.0.0.1;Database={DatabaseName};Uid=root;Pwd=root;",
+            ["MySqlMaster"] = $@"Server=127.0.0.1;Uid=root;Pwd=root;",
+            ["PostgreSql"] = $@"Server=127.0.0.1;Port=5432;Database={DatabaseName.ToLower()};User ID=postgres;Password={Password}",
+            ["PostgreSqlMaster"] = $@"Server=127.0.0.1;Port=5432;User ID=postgres;Password={Password}",
+            // not localhost: with wslc, IPv6 connects but gets no answer
             ["DB2"] = $@"Server=127.0.0.1:50000;Database={DatabaseName};UID=db2inst1;Password={Password};Connect Timeout=5",
             ["DB2Master"] = $@"Server=127.0.0.1:50000;Database={DatabaseName};UID=db2inst1;Password={Password};Connect Timeout=5"
         };

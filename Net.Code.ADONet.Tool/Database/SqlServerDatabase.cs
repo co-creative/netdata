@@ -48,7 +48,7 @@ internal sealed partial class SqlServerDatabase(ConnectionSettings settings) : I
         """;
 
     private const string ReferencesSql = """
-        SELECT CAST(f.constraint_object_id AS bigint) AS [Constraint], s.name AS [Schema], o.name AS [Table], c.name AS Name,
+        SELECT CAST(f.constraint_object_id AS varchar(20)) AS [Constraint], s.name AS [Schema], o.name AS [Table], c.name AS Name,
             rs.name AS ReferencedSchema, r.name AS ReferencedTable, rc.name AS ReferencedName, f.constraint_column_id AS Position
         FROM sys.foreign_key_columns f
         JOIN sys.objects o ON o.object_id = f.parent_object_id
@@ -122,7 +122,7 @@ internal sealed partial class SqlServerDatabase(ConnectionSettings settings) : I
         try
         {
             var columns = await FirstResultSetAsync(connection, sql, types, cancellationToken);
-            return new QueryDescription(InOrder(sql, types, found), SqlServerNullability.Correct(SqlText.Parse(sql), columns));
+            return new QueryDescription(InOrder(sql, types, found), Nullability.Correct(SqlText.Parse(sql), columns));
         }
         catch (SqlException e)
         {

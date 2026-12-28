@@ -64,15 +64,25 @@ namespace Net.Code.ADONet.Tests.Integration.Databases
             var ts = $"{user}_TS";
             var password = Configuration.GetConnectionStringProperty(Name, "Password");
 
+            // of another test class: a user with a connection cannot be dropped
+            OracleConnection.ClearAllPools();
             yield return "ALTER SESSION SET \"_ORACLE_SCRIPT\"=TRUE";
             yield return $"""
             DECLARE 
                c INTEGER := 0;
             BEGIN
                SELECT COUNT(*) INTO c FROM SYS.DBA_USERS WHERE USERNAME = '{user}';
-               IF c > 0 THEN
-                    EXECUTE IMMEDIATE 'DROP USER {user} CASCADE';
-               END IF;
+               -- the server needs a moment to end the sessions
+               FOR attempt IN 1 .. 40 LOOP
+                    EXIT WHEN c = 0;
+                    BEGIN
+                         EXECUTE IMMEDIATE 'DROP USER {user} CASCADE';
+                         c := 0;
+                    EXCEPTION WHEN OTHERS THEN
+                         IF SQLCODE <> -1940 OR attempt = 40 THEN RAISE; END IF;
+                         DBMS_SESSION.SLEEP(0.25);
+                    END;
+               END LOOP;
                SELECT COUNT(*) into c FROM SYS.DBA_TABLESPACES WHERE TABLESPACE_NAME = '{ts}';
                IF c > 0 THEN
                     EXECUTE IMMEDIATE 'DROP TABLESPACE {ts}';
@@ -88,6 +98,9 @@ namespace Net.Code.ADONet.Tests.Integration.Databases
             yield return $"CREATE USER {user} IDENTIFIED BY {password} DEFAULT TABLESPACE {ts} TEMPORARY TABLESPACE {tmpts}";
             yield return $"GRANT CREATE SESSION TO {user}";
             yield return $"GRANT CREATE TABLE TO {user}";
+            // for netsql: a view, and an identity column
+            yield return $"GRANT CREATE VIEW TO {user}";
+            yield return $"GRANT CREATE SEQUENCE TO {user}";
             yield return $"GRANT UNLIMITED TABLESPACE TO {user}";
 
         }

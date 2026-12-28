@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Data;
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 
 using Net.Code.ADONet.SourceGenerators.Sql;
@@ -44,7 +43,7 @@ internal sealed partial class PostgreSqlDatabase(ConnectionSettings settings) : 
         """;
 
     private const string ReferencesSql = $"""
-        SELECT p.oid::bigint AS "Constraint", n.nspname::text AS "Schema", c.relname::text AS "Table", a.attname::text AS "Name",
+        SELECT p.oid::text AS "Constraint", n.nspname::text AS "Schema", c.relname::text AS "Table", a.attname::text AS "Name",
             rn.nspname::text AS "ReferencedSchema", r.relname::text AS "ReferencedTable", ra.attname::text AS "ReferencedName", k.position::int AS "Position"
         FROM pg_constraint p
         JOIN pg_class c ON c.oid = p.conrelid
@@ -111,7 +110,7 @@ internal sealed partial class PostgreSqlDatabase(ConnectionSettings settings) : 
         {
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
             await ExecuteAsync(connection, "SET TRANSACTION READ ONLY", cancellationToken);
-            await using var command = new NpgsqlCommand(WithTypes(text, types), connection);
+            await using var command = new NpgsqlCommand(text.WithTypes(types), connection);
             // no asynchronous form; it only prepares the text
             NpgsqlCommandBuilder.DeriveParameters(command);
             var parameters = command.Parameters
@@ -181,18 +180,6 @@ internal sealed partial class PostgreSqlDatabase(ConnectionSettings settings) : 
             result[((uint)reader.GetInt64(0), reader.GetInt16(1))] = new Origin(reader.GetString(2), reader.GetBoolean(3), reader.GetBoolean(4));
         }
         return result;
-    }
-
-    /// <summary>The SQL with a cast around each parameter whose type the user supplies.</summary>
-    private static string WithTypes(SqlText sql, Dictionary<string, string> types)
-    {
-        var result = new StringBuilder(sql.Sql);
-        foreach (var p in sql.Parameters.Reverse())
-        {
-            if (types.TryGetValue(p.Name, out var type))
-                result.Remove(p.Start, p.Length).Insert(p.Start, $"CAST({p} AS {type})");
-        }
-        return result.ToString();
     }
 
     private static async Task ExecuteAsync(NpgsqlConnection connection, string fixedSql, CancellationToken cancellationToken)
