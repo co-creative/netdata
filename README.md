@@ -91,7 +91,7 @@ Each runnable example in the documentation has a "Try it" link that opens it in 
 
 The [agent guide](https://co-creative.github.io/netdata/FOR_AGENTS.html) gives the call for each task and the rules to follow. [llms.txt](https://co-creative.github.io/netdata/llms.txt) lists every page of the documentation as Markdown. The package contains the guide as `AGENTS.md`, and `netsql mcp` is an [MCP server](https://co-creative.github.io/netdata/MCP.html).
 
-For Claude Code, install the guide as a skill:
+For Claude Code, install the guide as a skill ([other agents](https://co-creative.github.io/netdata/AGENT_SKILL.html)):
 
 ```
 /plugin marketplace add co-creative/netdata
