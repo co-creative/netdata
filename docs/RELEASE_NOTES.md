@@ -6,7 +6,9 @@ The playground includes an opt-in browser storage experiment that saves SQLite s
 
 The playground can also open a selected SQLite file as a temporary local copy at `/finance.db` for snippets. The copy is discarded on reload and does not change the original.
 
-## Unreleased
+## 8.0.0
+
+Released 2026-12-28.
 
 The first stable version of 8.0. It is preview.12 without changes to the code. This section sums up what is different from 7.1; the sections of the previews below give the details. To upgrade, follow [Migrating to 8.0](MIGRATING_TO_8.md).
 
