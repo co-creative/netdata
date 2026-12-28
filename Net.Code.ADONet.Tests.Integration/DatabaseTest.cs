@@ -370,10 +370,10 @@ namespace IntegrationTests
                 await Assert.That(result).IsEqualTo(3);
             }
         }
-        //[Property("Database", "DB2")]
-        //[InheritsTests]
-        //[ClassDataSource<DatabaseFixture<DB2Db>>(Shared = SharedType.PerClass)]
-        //public class DB2(DatabaseFixture<DB2Db> fixture) : DatabaseTest<DB2Db>(fixture);
+        [Property("Database", "DB2")]
+        [InheritsTests]
+        [ClassDataSource<DatabaseFixture<DB2Db>>(Shared = SharedType.PerClass)]
+        public class DB2(DatabaseFixture<DB2Db> fixture) : DatabaseTest<DB2Db>(fixture);
     }
 }
 

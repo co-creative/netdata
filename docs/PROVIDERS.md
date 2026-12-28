@@ -50,6 +50,7 @@ A parameter value goes to the provider as it is, and the provider chooses the da
 - **PostgreSQL**: Npgsql sends an enum only when it is mapped to a PostgreSQL enum type (`NpgsqlDataSourceBuilder.MapEnum`). For an `integer` column, pass the number, or use a number for the property.
 - **MySQL**: `MySql.Data` sends a `Guid` as text, which fits a `CHAR(36)` column and not `BINARY(16)`, unless the connection string has `OldGuids=true`. MySQL does not store the offset of a `DateTimeOffset`: use UTC and a `DateTime`.
 - **Oracle**: the provider rejects some types, so the library sends a `DateOnly` as a `DateTime`, a `TimeOnly` as a `TimeSpan`, a `Guid` as the 16 bytes for a `RAW(16)` column, and an enum as its number.
+- **DB2**: IBM's provider rejects some types, so the library sends a `DateOnly` as a `DateTime`, a `TimeOnly` as a `TimeSpan`, a `Guid` as the 16 bytes for a `CHAR(16) FOR BIT DATA` column, a `byte` as a `short`, and an enum as its number. DB2 does not store the offset of a `DateTimeOffset`: use UTC and a `DateTime`. A `BINARY(16)` column refuses the `null` of a `Guid?`.
 - `MySql.Data` and `System.Data.SQLite` do not know `DateOnly` and `TimeOnly`. The library sends MySQL a `DateTime` and a `TimeSpan` instead, and SQLite text in the same format as `Microsoft.Data.Sqlite`.
 
 ## Your own configuration

@@ -8,7 +8,9 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Faker.Net" />
-    <PackageReference Include="IBM.Data.DB2.Core" />
+    <!-- the same driver, with the native client of each platform -->
+    <PackageReference Include="Net.IBM.Data.Db2" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
+    <PackageReference Include="Net.IBM.Data.Db2-lnx" Condition="$([MSBuild]::IsOSPlatform('Linux'))" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="MySql.Data" />
     <PackageReference Include="Npgsql" />

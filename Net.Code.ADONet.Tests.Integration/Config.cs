@@ -22,8 +22,9 @@ namespace Net.Code.ADONet.Tests.Integration
             ["MySqlMaster"] = $@"Server=localhost;Uid=root;Pwd=root;",
             ["PostgreSql"] = $@"Server=localhost;Port=5432;Database={DatabaseName.ToLower()};User ID=postgres;Password={Password}",
             ["PostgreSqlMaster"] = $@"Server=localhost;Port=5432;User ID=postgres;Password={Password}",
-            ["DB2"] = $@"Server=localhost:50000;Database={DatabaseName};UID=db2inst1;Password={Password};Connect Timeout=5",
-            ["DB2Master"] = $@"Server=localhost:50000;Database={DatabaseName};UID=db2inst1;Password={Password};Connect Timeout=5"
+            // not localhost: with wslc, the driver connects but gets no answer
+            ["DB2"] = $@"Server=127.0.0.1:50000;Database={DatabaseName};UID=db2inst1;Password={Password};Connect Timeout=5",
+            ["DB2Master"] = $@"Server=127.0.0.1:50000;Database={DatabaseName};UID=db2inst1;Password={Password};Connect Timeout=5"
         };
 
         public static string GetConnectionStringProperty(string name, string keyword)

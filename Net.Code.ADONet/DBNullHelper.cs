@@ -41,10 +41,11 @@ internal static class TypedNull
 
     // MySql.Data and System.Data.SQLite do not know DateOnly and TimeOnly, and send the text that ToString gives in the
     // culture of the thread: '27/12/2026', and a time without its seconds. System.Data.SQLite does the same with a
-    // DateTimeOffset, and sends a char as a number. Oracle's provider rejects a DateOnly, a TimeOnly, a Guid and an enum.
+    // DateTimeOffset, and sends a char as a number. Oracle's provider rejects a DateOnly, a TimeOnly, a Guid and an enum;
+    // IBM's also a byte.
     private static object? ForProvider(IDataParameter parameter, object? value)
     {
-        if (value is not (DateOnly or TimeOnly or DateTimeOffset or char or Guid or Enum))
+        if (value is not (DateOnly or TimeOnly or DateTimeOffset or char or Guid or Enum or byte))
             return value;
         return (parameter.GetType().Namespace, value) switch
         {
@@ -60,7 +61,20 @@ internal static class TypedNull
             ("System.Data.SQLite", TimeOnly time) => time.ToString("HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture),
             ("System.Data.SQLite", DateTimeOffset moment) => moment.ToString("yyyy-MM-dd HH:mm:ss.FFFFFFFzzz", CultureInfo.InvariantCulture),
             ("System.Data.SQLite", char character) => character.ToString(),
+            // Net.IBM.Data.Db2, and the older IBM.Data.DB2.Core
+            ("IBM.Data.Db2" or "IBM.Data.DB2.Core", _) => ForDB2(value),
             _ => value
         };
     }
+
+    private static object ForDB2(object value) => value switch
+    {
+        DateOnly date => date.ToDateTime(TimeOnly.MinValue),
+        TimeOnly time => time.ToTimeSpan(),
+        // for a CHAR(16) FOR BIT DATA column, as it is read
+        Guid guid => guid.ToByteArray(),
+        Enum number => ForDB2(Convert.ChangeType(number, number.GetTypeCode(), CultureInfo.InvariantCulture)),
+        byte small => (short)small,
+        _ => value
+    };
 }

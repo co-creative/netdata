@@ -37,7 +37,7 @@ Net.Code.ADONet works through the ADO.NET provider of your database; it does not
 | SQLite | `Microsoft.Data.Sqlite` | `SqliteFactory.Instance` |
 | MySQL | `MySql.Data` or `MySqlConnector` | `MySqlClientFactory.Instance` or `MySqlConnectorFactory.Instance` |
 | Oracle | `Oracle.ManagedDataAccess.Core` | `OracleClientFactory.Instance` |
-| DB2 | `IBM.Data.DB2.Core` (or `Net.IBM.Data.Db2`) | `DB2Factory.Instance` |
+| DB2 | `Net.IBM.Data.Db2` (on Linux `Net.IBM.Data.Db2-lnx`) | `DB2Factory.Instance` |
 
 [Databases and providers](PROVIDERS.md) explains what changes per database.
 

@@ -89,7 +89,8 @@ namespace IntegrationTests
             }
             else
             {
-                var cs = Target.AlternateConnectionStrings ?? Configuration.ConnectionStrings;
+                // the server that CI tests against too, before a local one (SQL Server: LocalDB)
+                var cs = Configuration.ConnectionStrings;
 
                 var db = new Db(
                         cs[name], Target.Config, Target.Factory, logger
@@ -99,10 +100,10 @@ namespace IntegrationTests
                 {
                     db.Connect();
                 }
-                catch when (Target.AlternateConnectionStrings is not null)
+                catch when (Target.AlternateConnectionStrings is { } alternate && alternate.ContainsKey(name))
                 {
                     db.Dispose();
-                    cs = Configuration.ConnectionStrings;
+                    cs = Target.AlternateConnectionStrings!;
                     db = new Db(
                             cs[name], Target.Config, Target.Factory, logger
                             );

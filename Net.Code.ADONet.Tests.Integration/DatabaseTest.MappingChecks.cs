@@ -72,6 +72,7 @@ namespace IntegrationTests
             OracleDb => "CREATE TABLE MappingCheck (Id NUMBER(8,0) NOT NULL, Quantity NUMBER(18,0), Small NUMBER(4,0), Price NUMBER(16,2), Ratio BINARY_DOUBLE, Flag NUMBER(1,0), Name VARCHAR2(100), Created TIMESTAMP, Code RAW(16), Data BLOB, Status NUMBER(8,0), Tiny NUMBER(3,0), Single BINARY_FLOAT, Letter CHAR(1), Stamp TIMESTAMP WITH TIME ZONE, Day DATE, Clock INTERVAL DAY TO SECOND, Duration INTERVAL DAY TO SECOND)",
             MySqlDb => "CREATE TABLE MappingCheck (Id INT NOT NULL, Quantity BIGINT, Small SMALLINT, Price DECIMAL(16,2), Ratio DOUBLE, Flag TINYINT(1), Name VARCHAR(100), Created DATETIME, Code BINARY(16), Data VARBINARY(100), Status INT, Tiny TINYINT UNSIGNED, Single FLOAT, Letter CHAR(1), Stamp DATETIME, Day DATE, Clock TIME, Duration TIME)",
             PostgreSqlDb => "CREATE TABLE MappingCheck (Id INTEGER NOT NULL, Quantity BIGINT, Small SMALLINT, Price NUMERIC(16,2), Ratio DOUBLE PRECISION, Flag BOOLEAN, Name VARCHAR(100), Created TIMESTAMP, Code UUID, Data BYTEA, Status INTEGER, Tiny SMALLINT, Single REAL, Letter CHAR(1), Stamp TIMESTAMPTZ, Day DATE, Clock TIME, Duration INTERVAL)",
+            DB2Db => "CREATE TABLE MappingCheck (Id INTEGER NOT NULL, Quantity BIGINT, Small SMALLINT, Price DECIMAL(16,2), Ratio DOUBLE, Flag BOOLEAN, Name VARCHAR(100), Created TIMESTAMP, Code CHAR(16) FOR BIT DATA, Data VARBINARY(100), Status INTEGER, Tiny SMALLINT, Single REAL, Letter CHAR(1), Stamp TIMESTAMP, Day DATE, Clock TIME, Duration TIME)",
             // SQLite: decimal and dates as text, as applications commonly store them
             _ => "CREATE TABLE MappingCheck (Id INTEGER NOT NULL, Quantity INTEGER, Small INTEGER, Price TEXT, Ratio REAL, Flag INTEGER, Name TEXT, Created TEXT, Code BLOB, Data BLOB, Status INTEGER, Tiny INTEGER, Single REAL, Letter TEXT, Stamp TEXT, Day TEXT, Clock TEXT, Duration TEXT)",
         };
@@ -125,6 +126,7 @@ namespace IntegrationTests
                 {
                     PostgreSqlDb => row => row.Status is null,
                     MySqlDb => row => row.Code is null && row.Stamp is null,
+                    DB2Db => row => row.Stamp is null,
                     _ => _ => true
                 };
                 foreach (var row in rows.Where(supported))
@@ -214,6 +216,7 @@ namespace IntegrationTests
                 PostgreSqlDb => ("DATE '2026-12-27'", "TIMESTAMP '2026-12-27 13:14:15'", "TIMESTAMPTZ '2026-12-27 13:14:15+00'", "TIME '13:14:15'", "text", ""),
                 MySqlDb => ("CAST('2026-12-27' AS date)", "CAST('2026-12-27 13:14:15' AS datetime)", "", "CAST('13:14:15' AS time)", "char(40)", ""),
                 OracleDb => ("DATE '2026-12-27'", "TIMESTAMP '2026-12-27 13:14:15'", "TIMESTAMP '2026-12-27 13:14:15 +00:00'", "INTERVAL '0 13:14:15' DAY TO SECOND", "varchar2(40)", ""),
+                DB2Db => ("DATE('2026-12-27')", "TIMESTAMP('2026-12-27 13:14:15')", "", "TIME('13:14:15')", "varchar(40)", ""),
                 _ => ("", "", "", "", "", "")
             };
             if (date.Length == 0) return;
@@ -239,7 +242,7 @@ namespace IntegrationTests
             {
                 try
                 {
-                    var value = db.Sql($"SELECT {column} AS {(_testHelper.Target is PostgreSqlDb ? "value" : "Value")}{(_testHelper.Target is OracleDb ? " FROM DUAL" : "")}").Single<TRow>().Text;
+                    var value = db.Sql($"SELECT {column} AS {(_testHelper.Target is PostgreSqlDb ? "value" : "Value")}{_testHelper.Target switch { OracleDb => " FROM DUAL", DB2Db => " FROM SYSIBM.SYSDUMMY1", _ => "" }}").Single<TRow>().Text;
                     if (expected is not null && value != expected) Add($"is read as {value}");
                 }
                 catch (MappingException) when (expected is null) { }

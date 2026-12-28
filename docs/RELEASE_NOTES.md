@@ -6,6 +6,12 @@ The playground includes an opt-in browser storage experiment that saves SQLite s
 
 The playground can also open a selected SQLite file as a temporary local copy at `/finance.db` for snippets. The copy is discarded on reload and does not change the original.
 
+## Unreleased
+
+### Fixed
+
+- `DateOnly`, `TimeOnly`, `Guid`, `byte` and enum parameters work with DB2; IBM's provider rejects them. See [Parameter types](PROVIDERS.md#parameter-types).
+
 ## 8.0.0-preview.11
 
 Released 2026-12-28.
