@@ -27,10 +27,10 @@ The site build SHALL write `llms.txt` at the site root: an H1 with the library n
 - **THEN** the site build fails, like any other broken link
 
 ### Requirement: Claude Code skill
-The repository SHALL contain a Claude Code plugin marketplace with one plugin, `netdata`, whose skill `netdata` has a description that triggers on writing or reviewing code that uses Net.Code.ADONet, and whose body is `FOR_AGENTS.md` with relative links rewritten to absolute links on the documentation site. The plugin SHALL have no version, so that installs follow the default branch.
+The repository SHALL contain a Claude Code plugin, `netdata`, listed in the marketplace `co-creative/plugins`, whose skill `netdata` has a description that triggers on writing or reviewing code that uses Net.Code.ADONet, and whose body is `FOR_AGENTS.md` with relative links rewritten to absolute links on the documentation site. The plugin SHALL have no version, so that installs follow the default branch.
 
 #### Scenario: Install
-- **WHEN** a user runs `/plugin marketplace add co-creative/netdata` and installs `netdata`
+- **WHEN** a user runs `/plugin marketplace add co-creative/plugins` and `/plugin install netdata@co-creative`
 - **THEN** the `netdata` skill is available in Claude Code
 
 #### Scenario: Skill out of date
@@ -50,5 +50,5 @@ The NuGet package SHALL contain the agent guide as `AGENTS.md` at the package ro
 
 #### Scenario: README links
 - **WHEN** the package README is read
-- **THEN** it contains links to `FOR_AGENTS.html`, `llms.txt` and the text `/plugin marketplace add co-creative/netdata`
+- **THEN** it contains links to `FOR_AGENTS.html`, `llms.txt` and the text `/plugin marketplace add co-creative/plugins`
 

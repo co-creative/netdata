@@ -94,8 +94,8 @@ The [agent guide](https://co-creative.github.io/netdata/FOR_AGENTS.html) gives t
 For Claude Code, install the guide as a skill ([other agents](https://co-creative.github.io/netdata/AGENT_SKILL.html)):
 
 ```
-/plugin marketplace add co-creative/netdata
-/plugin install netdata@netdata
+/plugin marketplace add co-creative/plugins
+/plugin install netdata@co-creative
 ```
 
 ## Build

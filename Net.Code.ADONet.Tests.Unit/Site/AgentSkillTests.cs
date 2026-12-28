@@ -58,18 +58,8 @@ public sealed class AgentSkillTests
         // fall behind. Without one, Claude Code takes the commit as the plugin's version.
         using var plugin = JsonDocument.Parse(File.ReadAllText(Path.Combine(Repository, "plugins", "netdata", ".claude-plugin", "plugin.json")));
 
+        await Assert.That(plugin.RootElement.GetProperty("name").GetString()).IsEqualTo("netdata");
         await Assert.That(plugin.RootElement.TryGetProperty("version", out _)).IsFalse();
-    }
-
-    [Test]
-    public async Task Marketplace_ListsThePlugin()
-    {
-        using var marketplace = JsonDocument.Parse(File.ReadAllText(Path.Combine(Repository, ".claude-plugin", "marketplace.json")));
-        var plugin = await Assert.That(marketplace.RootElement.GetProperty("plugins").EnumerateArray()).HasSingleItem();
-
-        await Assert.That(plugin.GetProperty("name").GetString()).IsEqualTo("netdata");
-        var source = plugin.GetProperty("source").GetString()!;
-        await Assert.That(File.Exists(Path.Combine(Repository, source, ".claude-plugin", "plugin.json"))).IsTrue().Because(source);
     }
 
     private static string Normalize(string text) => text.ReplaceLineEndings("\n");

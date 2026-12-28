@@ -18,7 +18,7 @@ Released 2026-12-28.
 
 ### Changed
 
-- The Claude Code plugin, its marketplace and the [agent skill](AGENT_SKILL.md) are called `netdata`, after the repository, instead of `yadal`. If you installed the old one, run `/plugin marketplace remove yadal`, which also removes its plugin, then `/plugin marketplace add co-creative/netdata` and `/plugin install netdata@netdata`. If you copied `SKILL.md`, delete your `skills/yadal` folder and download it again.
+- The Claude Code plugin and the [agent skill](AGENT_SKILL.md) are called `netdata`, after the repository, instead of `yadal`, and come from the marketplace of all co-creative libraries. If you installed the old one, run `/plugin marketplace remove yadal`, which also removes its plugin, then `/plugin marketplace add co-creative/plugins` and `/plugin install netdata@co-creative`. If you copied `SKILL.md`, delete your `skills/yadal` folder and download it again.
 
 ### Fixed
 
