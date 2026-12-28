@@ -38,7 +38,7 @@ The repository SHALL contain a Claude Code plugin marketplace with one plugin, `
 - **THEN** a unit test fails and names the command that regenerates it
 
 #### Scenario: Version
-- **WHEN** `plugin.json` or the marketplace entry contains a version
+- **WHEN** `plugin.json` contains a version
 - **THEN** a unit test fails
 
 ### Requirement: Package carries the guide
