@@ -17,8 +17,10 @@ it is picked up. Remove an entry when its change is created.
   Do not copy its retry, which runs the whole input again after an error and can repeat an `INSERT`. Connection strings
   come from the environment, as for the other commands. Then deprecate `Net.Code.SqlConsole` on nuget.org and archive its
   repository.
-- **ActivitySource / OpenTelemetry.** Trace commands through an `ActivitySource` with the OpenTelemetry database
-  semantic conventions, for production use (`command-recording` covers tests).
+- **ActivitySource / OpenTelemetry: decided against (2026-12-29).** The drivers for SQL Server, PostgreSQL, MySQL and
+  Oracle create traces themselves or have a package that does, so the library would trace every command twice.
+  OpenTelemetry's automatic instrumentation covers SQLite and DB2. `docs/TRACING.md` has the setup for each. Reconsider
+  only if users of SQLite or DB2 cannot use the profiler.
 - **Opt-in failure on extra columns** in the `strict-mapping-errors` check, for code that wants to forbid
   `SELECT *`.
 - **Agent rule files for other tools** (Copilot instructions, Cursor rules) generated from `docs/FOR_AGENTS.md`, if

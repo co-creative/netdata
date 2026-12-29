@@ -21,6 +21,7 @@ This page is for coding agents, and for people who review their code. The tests 
 | Insert, update, delete or select whole rows of one table | `InsertAsync(items, cancellationToken)`, `UpdateAsync` (returns the number of rows updated), `DeleteAsync`, `SelectOneAsync<T>(key, cancellationToken)`, `SelectAllAsync<T>`, `CountAsync<T>`. The type needs `[MapFromDataRecord]` and `partial`; a composite key is a tuple: `SelectOneAsync<OrderLine>((10, 2))`. See [CRUD helpers](CRUD.md). |
 | Load many rows into SQL Server | `BulkCopyAsync(items, cancellationToken)`, from `Net.Code.ADONet.Extensions.SqlClient`. See [SQL Server extras](SQL_SERVER.md). |
 | Log the commands | Pass an `ILogger` to the constructor: `new Db(connectionString, factory, logger)`. See [Logging](LOGGING.md). |
+| Trace the commands (OpenTelemetry) | Turn on tracing for the driver, not for the `Db`: `AddSqlClientInstrumentation()`, `AddNpgsql()`, `AddSource("MySqlConnector")` and so on. See [Tracing](TRACING.md). |
 | Show which commands a change runs | `using var recording = db.StartRecording();` and compare `recording.ToText()` with an approved file. See [below](#show-what-a-change-does-to-the-database). |
 
 Each async method has a synchronous form with the same name without `Async`. Use the async forms in async code.

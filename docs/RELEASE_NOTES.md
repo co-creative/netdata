@@ -6,6 +6,10 @@ The playground includes an opt-in browser storage experiment that saves SQLite s
 
 The playground can also open a selected SQLite file as a temporary local copy at `/finance.db` for snippets. The copy is discarded on reload and does not change the original.
 
+## Unreleased
+
+- **Documentation:** [Tracing with OpenTelemetry](TRACING.md) shows how to trace the commands of a `Db` for each database, including SQLite and DB2.
+
 ## 8.1.0
 
 Released 2026-12-29.

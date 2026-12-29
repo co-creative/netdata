@@ -22,6 +22,7 @@ The Net.Code.ADONet documentation, published at [co-creative.github.io/netdata](
 - [Databases and providers](PROVIDERS.md): `DbConfig`, naming conventions, Oracle.
 - [SQL Server extras](SQL_SERVER.md): table-valued parameters and bulk copy.
 - [Logging](LOGGING.md): what is logged, and how to turn it on.
+- [Tracing](TRACING.md): OpenTelemetry traces of the commands, for each database.
 - [Testing: recording commands](TESTING.md): record the commands a `Db` runs, as text for approval tests.
 
 ## Tools
