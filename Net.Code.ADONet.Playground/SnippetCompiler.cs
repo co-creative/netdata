@@ -107,7 +107,7 @@ internal sealed class SnippetCompiler(IReadOnlyList<MetadataReference> reference
 
         var analyzerDiagnostics = await generated
             .WithAnalyzers(
-                ImmutableArray.Create<DiagnosticAnalyzer>(new SqlLiteralAnalyzer()),
+                ImmutableArray.Create<DiagnosticAnalyzer>(new SqlLiteralAnalyzer(), new PartialAnalyzer()),
                 new CompilationWithAnalyzersOptions(new AnalyzerOptions([]), onAnalyzerException: null, concurrentAnalysis: false, logAnalyzerExecutionTime: false))
             .GetAnalyzerDiagnosticsAsync(cancellationToken);
 

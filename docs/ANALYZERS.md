@@ -13,6 +13,23 @@ The package includes a source generator and an analyzer. They report these diagn
 | [`ADONET007`](#adonet007-too-few-result-sets) | Warning | `AsMultiResultSet` reads more result sets than the SQL has `SELECT` statements. |
 | [`ADONET008`](#adonet008-key-does-not-match) | Warning | The key passed to `SelectOne` does not match the key of the type. |
 
+## Code fixes
+
+Your editor offers a fix for these, and `dotnet format` applies those of the first two rows to a whole solution:
+
+| Diagnostic | Fix |
+|---|---|
+| CS0311, CS0315: the type has no generated mapper | Adds `[MapFromDataRecord]` to the type, and `partial` to it and to every type that contains it. |
+| ADONET002 | Adds `partial` to the type and to every type that contains it. |
+| ADONET003 | Adds `.WithParameter("age", age)`, when a variable, parameter, field or property with that name is in scope. |
+| ADONET004 | Removes the `WithParameter` call, or the member of the anonymous object. |
+
+```
+dotnet format analyzers --diagnostics CS0311 CS0315 ADONET002
+```
+
+CS0311 and CS0315 are compiler errors about any generic constraint. The fix is only there for the constraints of this library, on a type in your own source that a mapper can create and read. ADONET003 and ADONET004 can also mean that the SQL is wrong, so look at each one: `dotnet format` does not fix them.
+
 ## ADONET001: unsupported property type
 
 A property of a `[MapFromDataRecord]` type has a type that cannot be read from a data record, so no mapper is generated for the type.

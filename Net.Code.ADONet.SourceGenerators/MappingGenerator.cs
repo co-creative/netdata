@@ -7,7 +7,7 @@ namespace Net.Code.ADONet.SourceGenerators
     [Generator]
     public class MappingGenerator : IIncrementalGenerator
     {
-        const string AttributeName = "Net.Code.ADONet.MapFromDataRecordAttribute";
+        internal const string AttributeName = "Net.Code.ADONet.MapFromDataRecordAttribute";
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
             var types = context.SyntaxProvider
@@ -22,10 +22,7 @@ namespace Net.Code.ADONet.SourceGenerators
 
             // IMapFromDataRecord<T> has a static abstract member: implement it only where the runtime, the
             // language version and the referenced library support it. Elsewhere only <Type>Mapper is generated.
-            var implementsInterface = context.CompilationProvider.Select((compilation, _) =>
-                compilation.SupportsRuntimeCapability(RuntimeCapability.VirtualStaticsInInterfaces)
-                && compilation is CSharpCompilation { LanguageVersion: >= LanguageVersion.CSharp11 }
-                && compilation.GetTypeByMetadataName(InterfaceName) is not null);
+            var implementsInterface = context.CompilationProvider.Select((compilation, _) => CanImplementInterface(compilation));
 
             // an older library does not have it
             var implementsTable = context.CompilationProvider.Select((compilation, _) => compilation.GetTypeByMetadataName(TableInterfaceName) is not null);
@@ -36,6 +33,11 @@ namespace Net.Code.ADONet.SourceGenerators
         const string InterfaceName = "Net.Code.ADONet.IMapFromDataRecord`1";
         const string TableInterfaceName = "Net.Code.ADONet.IMapToTable`1";
 
+
+        internal static bool CanImplementInterface(Compilation compilation)
+            => compilation.SupportsRuntimeCapability(RuntimeCapability.VirtualStaticsInInterfaces)
+                && compilation is CSharpCompilation { LanguageVersion: >= LanguageVersion.CSharp11 }
+                && compilation.GetTypeByMetadataName(InterfaceName) is not null;
 
         // Nested types with the same name in different types of one namespace would share one <Type>Mapper class.
         private static IEnumerable<(MapperInfo Mapper, string MapperName)> WithMapperNames(IEnumerable<MapperInfo> mappers)
@@ -62,14 +64,6 @@ namespace Net.Code.ADONet.SourceGenerators
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
-        internal static readonly DiagnosticDescriptor NotPartial = new(
-            id: "ADONET002",
-            title: "Type is not partial",
-            messageFormat: "'{0}' is not partial, so '{1}' does not implement IMapFromDataRecord<{1}> and cannot be used with AsEnumerable<T>() or the CRUD helpers; declare '{1}' and every type that contains it partial. {1}Mapper is still generated.",
-            category: "Net.Code.ADONet",
-            defaultSeverity: DiagnosticSeverity.Warning,
-            isEnabledByDefault: true);
-
         internal static readonly DiagnosticDescriptor UnsupportedType = new(
             id: "ADONET006",
             title: "Type cannot be created by a mapper",
@@ -93,12 +87,8 @@ namespace Net.Code.ADONet.SourceGenerators
             }
             if (unsupported.Count > 0) return;
 
-            if (implementsInterface && mapper.NotPartial is { } notPartial)
-            {
-                context.ReportDiagnostic(Diagnostic.Create(NotPartial, notPartial.Location, notPartial.Name, mapper.Name));
-            }
-
-            var result = SourceGenerationHelper.GenerateExtensionClass(mapper, mapperName, implementsInterface && mapper.NotPartial is null, implementsTable);
+            // a type that is not partial does not get the interface: PartialAnalyzer reports it
+            var result = SourceGenerationHelper.GenerateExtensionClass(mapper, mapperName, implementsInterface && mapper.NotPartial.Count == 0, implementsTable);
             context.AddSource(result.HintName, result.Text);
         }
     }

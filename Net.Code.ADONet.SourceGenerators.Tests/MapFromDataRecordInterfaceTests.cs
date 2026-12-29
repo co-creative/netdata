@@ -5,6 +5,7 @@ using System.Runtime.Loader;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Net.Code.ADONet.SourceGenerators.Tests;
 
@@ -272,7 +273,7 @@ public class MapFromDataRecordInterfaceTests
 
         var (result, compilation) = Generated.Run(source);
 
-        var diagnostic = await Assert.That(result.Diagnostics).HasSingleItem();
+        var diagnostic = await Assert.That(Generated.Diagnostics(result, compilation)).HasSingleItem();
         await Assert.That(diagnostic.Id).IsEqualTo("ADONET002");
         await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Warning);
         await Assert.That(diagnostic.GetMessage()).Contains("'Person'");
@@ -299,7 +300,7 @@ public class MapFromDataRecordInterfaceTests
 
         var (result, compilation) = Generated.Run(source);
 
-        var diagnostic = await Assert.That(result.Diagnostics).HasSingleItem();
+        var diagnostic = await Assert.That(Generated.Diagnostics(result, compilation)).HasSingleItem();
         await Assert.That(diagnostic.Id).IsEqualTo("ADONET002");
         await Assert.That(diagnostic.GetMessage()).Contains("'Outer'");
         await Assert.That(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)).IsEmpty();
@@ -588,8 +589,12 @@ public class MapFromDataRecordInterfaceTests
                 Assert.Fail(string.Join(Environment.NewLine, emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
             stream.Position = 0;
             var context = new AssemblyLoadContext(compilation.AssemblyName, isCollectible: true);
-            return (context.LoadFromStream(stream), result.Diagnostics);
+            return (context.LoadFromStream(stream), Diagnostics(result, compilation));
         }
+
+        /// <summary>The diagnostics of the generator and of the analyzer that goes with it.</summary>
+        public static ImmutableArray<Diagnostic> Diagnostics(GeneratorDriverRunResult result, Compilation compilation)
+            => [.. result.Diagnostics, .. compilation.WithAnalyzers([new PartialAnalyzer()]).GetAnalyzerDiagnosticsAsync().GetAwaiter().GetResult()];
 
         public static object Read(Assembly assembly, Type type, IDataRecord record)
         {

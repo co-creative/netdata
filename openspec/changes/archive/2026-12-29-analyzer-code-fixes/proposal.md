@@ -18,7 +18,7 @@ The package offers code fixes, in the editor and with `dotnet format`:
 A migration from 7.x then starts with:
 
 ```
-dotnet format analyzers --diagnostics CS0311 CS0315 --severity error
+dotnet format analyzers --diagnostics CS0311 CS0315
 ```
 
 ADONET002 is reported by an analyzer instead of the source generator, with the same ID, text, severity and location: a

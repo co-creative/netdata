@@ -11,9 +11,11 @@ The playground can also open a selected SQLite file as a temporary local copy at
 ### Changed
 
 - The generic read methods, such as `AsEnumerable<T>()`, look up the position of each column once per result set, not for every row. Reading many rows takes less time; how much depends on the provider. Rebuild your project, so that the source generator writes the new code. See [What is generated](SOURCE_GENERATOR.md#what-is-generated).
+- ADONET002 comes from an analyzer instead of the source generator. Its ID, message and severity are the same.
 
 ### Added
 
+- [Code fixes](ANALYZERS.md#code-fixes): for CS0311 and CS0315 on a type without a generated mapper, and for ADONET002, ADONET003 and ADONET004. `dotnet format analyzers --diagnostics CS0311 CS0315` adds `[MapFromDataRecord]` and `partial` to every type that needs it, which does the largest part of [migrating to 8.0](MIGRATING_TO_8.md#generic-read-methods-need-a-generated-mapper).
 - `IMapFromDataRecord<T>` has a second `Map`, which takes the column positions. It has a default implementation, so a type that implements the interface by hand needs no change.
 
 ## 8.0.0

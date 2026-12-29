@@ -39,6 +39,14 @@ record Person(int Id, string Name);
 public partial record Person(int Id, string Name);
 ```
 
+From version 8.1, the package does this for you. Run it in the folder of your solution, and look at the changes before you commit them:
+
+```
+dotnet format analyzers --diagnostics CS0311 CS0315
+```
+
+It changes each type in your source that a mapper can create and read; the errors that stay need one of the other fixes on this page. It does not set a naming convention, see below. Your editor offers the same fix on one error. See [Code fixes](ANALYZERS.md#code-fixes).
+
 **Or pass a mapping function**, for a type you cannot or do not want to annotate:
 
 ```csharp fragment

@@ -14,6 +14,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="5.0.0" />
     <PackageReference Include="TUnit" />
     <PackageReference Include="Verify.SourceGenerators" />
     <PackageReference Include="Verify.TUnit" />
@@ -21,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Net.Code.ADONet.SourceGenerators\Net.Code.ADONet.SourceGenerators.csproj" />
+    <ProjectReference Include="..\Net.Code.ADONet.CodeFixes\Net.Code.ADONet.CodeFixes.csproj" />
     <ProjectReference Include="..\Net.Code.ADONet\Net.Code.ADONet.csproj" />
   </ItemGroup>
 

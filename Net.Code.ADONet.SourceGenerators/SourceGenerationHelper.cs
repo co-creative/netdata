@@ -220,7 +220,7 @@ namespace Net.Code.ADONet.SourceGenerators
 
         // Types without an IDataRecord getter (or that providers report differently) use the
         // extension methods in Net.Code.ADONet.DataRecordGetterExtensions.
-        private static string? GetGetter(ITypeSymbol type) => type switch
+        internal static string? GetGetter(ITypeSymbol type) => type switch
         {
             { TypeKind: TypeKind.Enum } => $"GetEnum<{type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}>",
             IArrayTypeSymbol { Rank: 1, ElementType.SpecialType: SpecialType.System_Byte } => "GetByteArray",
@@ -293,7 +293,7 @@ namespace Net.Code.ADONet.SourceGenerators
         /// <summary>public, or internal when the type or a type that contains it is.</summary>
         public string Accessibility { get; } = SelfAndContainingTypes(type).All(t => t.DeclaredAccessibility == Microsoft.CodeAnalysis.Accessibility.Public) ? "public" : "internal";
 
-        private static IEnumerable<ITypeSymbol> SelfAndContainingTypes(ITypeSymbol type) => GetContainingTypes(type).Prepend(type);
+        internal static IEnumerable<ITypeSymbol> SelfAndContainingTypes(ITypeSymbol type) => GetContainingTypes(type).Prepend(type);
 
         /// <summary>Why no mapper can create the type, as the end of a sentence with its fix; null when one can.</summary>
         public string? Unsupported { get; } = GetUnsupported(type);
@@ -339,11 +339,12 @@ namespace Net.Code.ADONet.SourceGenerators
             .Select(t => (GetKeyword(t), t.TypeParameters.Length == 0 ? t.Name : $"{t.Name}<{string.Join(", ", t.TypeParameters.Select(p => p.Name))}>"))
             .ToList();
 
-        /// <summary>The type itself, or else the outermost containing type, that is not declared partial; null when all are.</summary>
-        public (string Name, Location? Location)? NotPartial { get; } =
-            new[] { type }.Concat(GetContainingTypes(type)).Where(t => !IsPartial(t))
-                .Select(t => ((string Name, Location? Location)?)(t.Name, t.Locations.FirstOrDefault()))
-                .FirstOrDefault();
+        /// <summary>The type itself and the types that contain it, outermost first, as far as they are not declared partial.</summary>
+        public IReadOnlyList<(string Name, Location? Location)> NotPartial { get; } =
+            SelfAndContainingTypes(type).Where(t => !IsPartial(t)).Select(t => (t.Name, t.Locations.FirstOrDefault())).ToList();
+
+        /// <summary>A mapper can create the type and read all its properties: no ADONET001 or ADONET006.</summary>
+        public bool CanBeGenerated => Unsupported is null && Properties.All(p => p.Getter is not null);
 
         private static List<INamedTypeSymbol> GetContainingTypes(ITypeSymbol type)
         {
@@ -362,7 +363,7 @@ namespace Net.Code.ADONet.SourceGenerators
             _ => "class"
         };
 
-        private static bool IsPartial(ITypeSymbol type) => type.DeclaringSyntaxReferences
+        internal static bool IsPartial(ITypeSymbol type) => type.DeclaringSyntaxReferences
             .Any(r => r.GetSyntax() is TypeDeclarationSyntax d && d.Modifiers.Any(SyntaxKind.PartialKeyword));
 
         // The constructor of a record that takes the most properties, by name and type; null when there is none, or more

@@ -18,6 +18,7 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="All" />
     <None Include="..\Net.Code.ADONet.SourceGenerators\bin\$(Configuration)\netstandard2.0\Net.Code.ADONet.SourceGenerators.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="..\Net.Code.ADONet.CodeFixes\bin\$(Configuration)\netstandard2.0\Net.Code.ADONet.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     <!-- the agent guide, generated from docs/FOR_AGENTS.md (see agentGuide in docs/site.json), as AGENTS.md at the package root -->
     <None Update="AgentGuide.md" Pack="true" PackagePath="AGENTS.md" />
   </ItemGroup>
