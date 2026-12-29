@@ -12,11 +12,9 @@ it is picked up. Remove an entry when its change is created.
   `netsql schema` writes: tables, columns, types, nullability. This means resolving SQL
   ourselves, so wait until `netsql check`, which asks the database, turns out not to be enough. `netsql check` could also
   report query plans (full scans).
-- **`netsql query` and `netsql console`.** Run SQL from the command line, for people only, never over MCP. Rebuild them
-  from `jhgbrt/SqlConsole`: the `GO` splitter and its tests, the console, and table and CSV output.
-  Do not copy its retry, which runs the whole input again after an error and can repeat an `INSERT`. Connection strings
-  come from the environment, as for the other commands. Then deprecate `Net.Code.SqlConsole` on nuget.org and archive its
-  repository.
+- **`netsql console`.** The interactive version of `netsql query` (change `netsql-query`), for people only, never over MCP.
+  Rebuild it from `jhgbrt/SqlConsole`, without its retry. Then deprecate `Net.Code.SqlConsole` on nuget.org and archive
+  its repository.
 - **ActivitySource / OpenTelemetry: decided against (2026-12-29).** The drivers for SQL Server, PostgreSQL, MySQL and
   Oracle create traces themselves or have a package that does, so the library would trace every command twice.
   OpenTelemetry's automatic instrumentation covers SQLite and DB2. `docs/TRACING.md` has the setup for each. Reconsider
