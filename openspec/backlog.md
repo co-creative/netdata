@@ -17,9 +17,6 @@ it is picked up. Remove an entry when its change is created.
   Do not copy its retry, which runs the whole input again after an error and can repeat an `INSERT`. Connection strings
   come from the environment, as for the other commands. Then deprecate `Net.Code.SqlConsole` on nuget.org and archive its
   repository.
-- **Ordinal caching per reader.** The generated mapper looks up ordinals by name on every row. Add a `static virtual`
-  member to `IMapFromDataRecord<T>` (non-breaking, with a default) that maps with ordinals resolved once per result
-  set.
 - **ActivitySource / OpenTelemetry.** Trace commands through an `ActivitySource` with the OpenTelemetry database
   semantic conventions, for production use (`command-recording` covers tests).
 - **Code fixes for the ADONET diagnostics.** For example add `[MapFromDataRecord]` and `partial`, add a missing
