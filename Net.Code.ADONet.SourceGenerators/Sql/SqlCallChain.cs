@@ -95,6 +95,23 @@ internal static class SqlCallChain
         }
     }
 
+    /// <summary>The <c>Sql(…)</c> call at the start of the chain that <paramref name="execute"/> ends, or null when it is
+    /// not an execution method on such a chain.</summary>
+    internal static IInvocationOperation? FindSql(IInvocationOperation execute, Symbols symbols)
+    {
+        if (!ExecutionMethods.Contains(execute.TargetMethod.Name) || !SymbolEqualityComparer.Default.Equals(execute.TargetMethod.ContainingType, symbols.Builder)) return null;
+        var call = execute;
+        while (!symbols.IsSql(call.TargetMethod))
+        {
+            // the first argument of an extension method
+            var receiver = call.Instance ?? (call.TargetMethod.IsExtensionMethod && call.Arguments.Length > 0 ? call.Arguments[0].Value : null);
+            while (receiver is IConversionOperation { IsImplicit: true } conversion) receiver = conversion.Operand;
+            if (receiver is not IInvocationOperation next) return null;
+            call = next;
+        }
+        return call;
+    }
+
     /// <summary>The invocation that has <paramref name="receiver"/> as its receiver: the instance, or the first
     /// argument of an extension method.</summary>
     static IInvocationOperation? Next(IOperation receiver)

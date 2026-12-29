@@ -38,11 +38,20 @@ public sealed class PartialAnalyzer : DiagnosticAnalyzer
 
     private static void Analyze(SymbolAnalysisContext context)
     {
+        // Reported for the type that is not partial, not for the mapped type in it: with the cursor on a type, an editor
+        // only runs the analysis of that type.
         var type = (INamedTypeSymbol)context.Symbol;
-        if (!type.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == MappingGenerator.AttributeName)) return;
-        var mapper = new MapperInfo(type);
-        // no mapper is generated then, and the generator reports why
-        if (!mapper.CanBeGenerated || mapper.NotPartial is not [var (name, location), ..]) return;
-        context.ReportDiagnostic(Diagnostic.Create(NotPartial, location, name, mapper.Name));
+        if (MapperInfo.IsPartial(type)) return;
+        foreach (var mapped in SelfAndNestedTypes(type))
+        {
+            if (!mapped.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == MappingGenerator.AttributeName)) continue;
+            // one diagnostic for each mapped type: for itself, or else the outermost type
+            if (!SymbolEqualityComparer.Default.Equals(MapperInfo.SelfAndContainingTypes(mapped).First(t => !MapperInfo.IsPartial(t)), type)) continue;
+            // otherwise no mapper is generated, and the generator reports why
+            if (new MapperInfo(mapped).CanBeGenerated)
+                context.ReportDiagnostic(Diagnostic.Create(NotPartial, type.Locations.FirstOrDefault(), type.Name, mapped.Name));
+        }
     }
+
+    private static IEnumerable<INamedTypeSymbol> SelfAndNestedTypes(INamedTypeSymbol type) => type.GetTypeMembers().SelectMany(SelfAndNestedTypes).Prepend(type);
 }

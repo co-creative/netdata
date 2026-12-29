@@ -56,6 +56,7 @@ public sealed class MappedTypeCodeFix : CodeFixProvider
         public override async Task<CodeAction?> GetFixAsync(FixAllContext context)
         {
             var edits = new Edits();
+            var refused = false;
             var projects = context.Scope is FixAllScope.Solution ? context.Solution.Projects : [context.Project];
             foreach (var project in projects.Where(p => p.Language == LanguageNames.CSharp))
             {
@@ -64,11 +65,14 @@ public sealed class MappedTypeCodeFix : CodeFixProvider
                     : await context.GetAllDiagnosticsAsync(project).ConfigureAwait(false);
                 foreach (var diagnostic in diagnostics)
                 {
-                    if (project.GetDocument(diagnostic.Location.SourceTree) is { } document)
-                        await edits.AddAsync(document, diagnostic, context.CancellationToken).ConfigureAwait(false);
+                    if (project.GetDocument(diagnostic.Location.SourceTree) is { } document
+                        && !await edits.AddAsync(document, diagnostic, context.CancellationToken).ConfigureAwait(false))
+                        refused |= context.DiagnosticIds.Contains(diagnostic.Id);
                 }
             }
-            return edits.IsEmpty ? null : CodeAction.Create(Title, cancellationToken => edits.ApplyAsync(context.Solution, cancellationToken), nameof(MappedTypeCodeFix));
+            // dotnet format runs this for each ID, with the diagnostics of all IDs from before the first run: that one fixes them
+            // all, and there is nothing to do in the others. It says that it cannot fix an ID when this returns null.
+            return edits.IsEmpty && refused ? null : CodeAction.Create(Title, cancellationToken => edits.ApplyAsync(context.Solution, cancellationToken), nameof(MappedTypeCodeFix));
         }
     }
 
@@ -80,10 +84,11 @@ public sealed class MappedTypeCodeFix : CodeFixProvider
 
         public bool IsEmpty => _declarations.Count == 0;
 
-        public async Task AddAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
+        /// <summary>False when a type lacks a mapper and this fix cannot give it one.</summary>
+        public async Task<bool> AddAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
         {
             if (await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false) is not { } root
-                || await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not { } model) return;
+                || await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not { } model) return false;
             var node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
             if (diagnostic.Id == "ADONET002")
             {
@@ -93,16 +98,18 @@ public sealed class MappedTypeCodeFix : CodeFixProvider
                     if (model.GetDeclaredSymbol(declaration, cancellationToken) is { } declared && IsMapped(declared))
                         Add(document.Project, declared, cancellationToken);
                 }
-                return;
+                return true;
             }
+            var added = true;
             foreach (var type in TypesWithoutMapper(model, node, cancellationToken))
-                Add(document.Project, type, cancellationToken);
+                added &= Add(document.Project, type, cancellationToken);
+            return added;
         }
 
-        private void Add(Project user, INamedTypeSymbol type, CancellationToken cancellationToken)
+        private bool Add(Project user, INamedTypeSymbol type, CancellationToken cancellationToken)
         {
             // otherwise the edit gives another error, ADONET001 or ADONET006
-            if (!new MapperInfo(type).CanBeGenerated) return;
+            if (!new MapperInfo(type).CanBeGenerated) return false;
             var edits = new List<((DocumentId, TextSpan) Key, bool Attribute)>();
             foreach (var t in MapperInfo.SelfAndContainingTypes(type))
             {
@@ -118,10 +125,11 @@ public sealed class MappedTypeCodeFix : CodeFixProvider
                     found = true;
                     break;
                 }
-                if (!found) return;
+                if (!found) return false;
             }
             foreach (var (key, attribute) in edits)
                 _declarations[key] = attribute || (_declarations.TryGetValue(key, out var other) && other);
+            return true;
         }
 
         // A project can see the attribute through a project reference, without the generator of the package.

@@ -76,8 +76,9 @@ public sealed class SqlLiteralAnalyzer : DiagnosticAnalyzer
 
     static void Analyze(OperationAnalysisContext context, Symbols symbols)
     {
-        var invocation = (IInvocationOperation)context.Operation;
-        if (!symbols.IsSql(invocation.TargetMethod) || invocation.Arguments.Length != 1) return;
+        // From the call that executes the SQL, not from Sql(...): with the cursor in the chain, an editor only runs the
+        // analysis of the calls around it, and this one is around all others.
+        if (FindSql((IInvocationOperation)context.Operation, symbols) is not { Arguments.Length: 1 } invocation) return;
         var sqlArgument = invocation.Arguments[0].Value;
         if (sqlArgument.ConstantValue is not { HasValue: true, Value: string text }) return;
 

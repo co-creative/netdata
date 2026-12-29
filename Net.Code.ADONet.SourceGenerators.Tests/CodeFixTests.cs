@@ -177,6 +177,23 @@ public class CodeFixTests
     public async Task UnusedProperty_OfAnotherType_HasNoFix()
         => await Assert.That(await Project.Of(Method("db.Sql(\"DELETE FROM T\").WithParameters(new Args(1)).AsNonQuery();", "sealed record Args(int Id);")).ActionsAsync("ADONET004")).IsEmpty();
 
+    /// <summary>
+    /// For its light bulb, an editor analyzes only the code at the cursor. A diagnostic outside the syntax that its analyzer
+    /// was called for is then not found, although it is in the list of errors.
+    /// </summary>
+    [Test]
+    [Arguments("ADONET003", "db.Sql(\"DELETE FROM T WHERE Id = @id\")\n            .AsNonQuery();")]
+    [Arguments("ADONET004", "db.Sql(\"DELETE FROM T\").WithParameters(new { id }).AsNonQuery();")]
+    [Arguments("ADONET004", "db.Sql(\"DELETE FROM T WHERE Id = @id\")\n            .WithParameter(\"id\", id)\n            .WithParameter(\"name\", name)\n            .AsNonQuery();")]
+    public async Task Diagnostic_IsFoundAtTheCursor(string id, string body)
+        => await Assert.That(await Project.Of(Method(body)).IsFoundAtItsLocationAsync(id)).IsTrue();
+
+    [Test]
+    [Arguments("[MapFromDataRecord]\npublic record Person(int Id);")]
+    [Arguments("public class Outer\n{\n    public int Other;\n\n    [MapFromDataRecord]\n    public partial record Person(int Id);\n}")]
+    public async Task NotPartial_IsFoundAtTheCursor(string declaration)
+        => await Assert.That(await Project.Of("using Net.Code.ADONet;\n" + declaration + "\n").IsFoundAtItsLocationAsync("ADONET002")).IsTrue();
+
     [Test]
     public async Task ParameterFixes_HaveNoFixAll() => await Assert.That(new ParameterCodeFix().GetFixAllProvider()).IsNull();
 
@@ -223,6 +240,16 @@ public class CodeFixTests
         {
             var compilation = await solution.GetProject(id)!.GetCompilationAsync();
             return await compilation!.WithAnalyzers([new SqlLiteralAnalyzer(), new PartialAnalyzer()]).GetAllDiagnosticsAsync();
+        }
+
+        /// <summary>Analyzes only the start of the diagnostic, as an editor does with the cursor there.</summary>
+        public async Task<bool> IsFoundAtItsLocationAsync(string diagnosticId)
+        {
+            var location = (await DiagnosticsAsync()).Single(d => d.Id == diagnosticId).Location;
+            var compilation = (await solution.GetProject(id)!.GetCompilationAsync())!;
+            var atCursor = await compilation.WithAnalyzers([new SqlLiteralAnalyzer(), new PartialAnalyzer()])
+                .GetAnalyzerSemanticDiagnosticsAsync(compilation.GetSemanticModel(location.SourceTree!), new TextSpan(location.SourceSpan.Start, 0), default);
+            return atCursor.Any(d => d.Id == diagnosticId);
         }
 
         public async Task<List<CodeAction>> ActionsAsync(string diagnosticId)
