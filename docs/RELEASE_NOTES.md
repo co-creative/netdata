@@ -6,7 +6,9 @@ The playground includes an opt-in browser storage experiment that saves SQLite s
 
 The playground can also open a selected SQLite file as a temporary local copy at `/finance.db` for snippets. The copy is discarded on reload and does not change the original.
 
-## Unreleased
+## 8.2.0
+
+Released 2026-12-30.
 
 - **[`netsql query`](CLI.md#query)** runs SQL and shows the rows, as a table or as CSV. It is the only command that runs the SQL you give it, and the MCP server does not offer it. Use a login that can only read when nothing may change.
 - **Documentation:** [Tracing with OpenTelemetry](TRACING.md) shows how to trace the commands of a `Db` for each database, including SQLite and DB2.
