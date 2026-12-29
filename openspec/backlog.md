@@ -19,8 +19,6 @@ it is picked up. Remove an entry when its change is created.
   repository.
 - **ActivitySource / OpenTelemetry.** Trace commands through an `ActivitySource` with the OpenTelemetry database
   semantic conventions, for production use (`command-recording` covers tests).
-- **Code fixes for the ADONET diagnostics.** For example add `[MapFromDataRecord]` and `partial`, add a missing
-  `WithParameter`, remove an unused one.
 - **Opt-in failure on extra columns** in the `strict-mapping-errors` check, for code that wants to forbid
   `SELECT *`.
 - **Agent rule files for other tools** (Copilot instructions, Cursor rules) generated from `docs/FOR_AGENTS.md`, if
