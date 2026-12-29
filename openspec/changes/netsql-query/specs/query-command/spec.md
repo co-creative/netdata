@@ -13,39 +13,18 @@ error.
 - **WHEN** the database reports an error
 - **THEN** it exits with 2 and shows the database's message without connection details, and the SQL was sent once
 
-### Requirement: Reading by default
-Without `--write`, the command SHALL refuse SQL that does not start with `SELECT`, `WITH` or `VALUES` after comments, or that has the
-word `COMMIT` or `ROLLBACK` outside strings, quoted names and comments. It SHALL run the SQL in a transaction that it always rolls back, and that is
-read-only on PostgreSQL, MySQL and Oracle, on the first two for the whole session; it SHALL open a SQLite file read-only.
-
-#### Scenario: Statement that writes
-- **WHEN** `netsql query "DELETE FROM Person"` runs
-- **THEN** nothing is sent to the database, and it exits with 2 with a message that names `--write`
-
-#### Scenario: Change behind a select
-- **WHEN** the SQL is `SELECT 1; DELETE FROM Person` on a database that accepts several statements
-- **THEN** the rows of `Person` are unchanged afterwards
-
-#### Scenario: Commit
-- **WHEN** the SQL is `SELECT 1; COMMIT; DELETE FROM Person`, or the same with `ROLLBACK`
-- **THEN** nothing is sent to the database, and it exits with 2
-
-#### Scenario: Transaction ended in another way
-- **WHEN** the SQL is `SELECT 1; END; DELETE FROM Person` on PostgreSQL
-- **THEN** the rows of `Person` are unchanged afterwards
-
-#### Scenario: Commit in a text
-- **WHEN** the SQL is `SELECT 'commit' AS Word`
-- **THEN** it runs
-
-### Requirement: Writing
-With `--write`, the command SHALL run any SQL without a transaction of its own, and SHALL write the number of affected rows to
-standard error when the database tells it. After an error it SHALL NOT run the batches that follow, and SHALL say which batch failed and
-that earlier ones stay.
+### Requirement: SQL runs as given
+The command SHALL send the SQL unchanged, also when it changes data, without a check and without a transaction of its own. It SHALL
+write the number of affected rows to standard error when the database tells it. After an error it SHALL NOT run the batches that
+follow, and with several batches SHALL say which one failed.
 
 #### Scenario: Insert
-- **WHEN** `netsql query "INSERT INTO Person (Name) VALUES ('Ann')" --write` runs
+- **WHEN** `netsql query "INSERT INTO Person (Name) VALUES ('Ann')"` runs
 - **THEN** the row is in the table, and standard output is empty
+
+#### Scenario: Read-only connection
+- **WHEN** the same command runs with `Mode=ReadOnly` in the connection string of a SQLite file
+- **THEN** it exits with 2 and shows the database's message
 
 #### Scenario: Second batch fails
 - **WHEN** the second of three batches fails

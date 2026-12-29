@@ -29,7 +29,7 @@ and otherwise run their own fixed catalog queries.
 ### Requirement: SQL that analysis would execute
 The tool SHALL refuse, as not analysed, SQL that the database would execute while analysing it: DDL on Oracle, also behind
 comments, and `PRAGMA` and `ATTACH` on SQLite. It SHALL open a SQLite file read-only, except for
-`query --write`, and SHALL NOT create one.
+`query`, which opens it as the connection string says, and SHALL NOT create one.
 
 #### Scenario: DDL behind a comment
 - **WHEN** `describe` gets `/* /* */ DROP TABLE person /* */ */ SELECT 1 FROM dual` on Oracle

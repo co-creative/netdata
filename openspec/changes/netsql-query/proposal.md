@@ -11,7 +11,7 @@ A sixth command runs SQL and prints the result:
 ```
 netsql query "SELECT Id, Name FROM Person WHERE Age >= 18"
 netsql query --file report.sql --csv > report.csv
-netsql query --file cleanup.sql --write
+netsql query --file cleanup.sql
 ```
 
 ```
@@ -22,8 +22,8 @@ Id  Name
 (2 rows)
 ```
 
-- **Reads by default.** Without `--write`, only SQL that starts with `SELECT`, `WITH` or `VALUES` and does not contain
-  `COMMIT` or `ROLLBACK` is run, in a transaction that is read-only where the database has that, and that is always rolled back.
+- **Runs what it is given,** also SQL that changes data, as the database does by default. Who must not write uses a connection
+  that cannot: a read-only user, or `Mode=ReadOnly` for SQLite.
 - **For people.** The MCP server does not get it.
 - **Runs once.** No retry after an error.
 - SQL Server scripts are split at `GO`.
@@ -35,11 +35,11 @@ runs the SQL it is given. That becomes: only `netsql query` runs SQL; the other 
 
 ### New Capabilities
 
-- `query-command`: what `netsql query` runs, how it protects data, and what it prints.
+- `query-command`: what `netsql query` runs and what it prints.
 
 ### Modified Capabilities
 
-- `database-tool`: the sixth command, the promise about execution, SQLite files with `--write`, and output of a query that
+- `database-tool`: the sixth command, the promise about execution, opening SQLite files, and output of a query that
   fails halfway.
 - `database-mcp-server`: refers to the promise by its new name; what it offers does not change.
 
@@ -47,12 +47,13 @@ runs the SQL it is given. That becomes: only `netsql query` runs SQL; the other 
 
 - **Library:** none. **Tool:** a new command, not breaking, so 8.2. No new package: the table and the CSV are a few lines of
   our own.
-- **Providers:** all six, but they protect data differently (see `design.md`).
+- **Providers:** all six, with the same behaviour; `GO` only for SQL Server.
 - **Docs:** `CLI.md`, `MCP.md`, `index.md`, `FOR_AGENTS.md` with the skill made from it, `README.md`, the package
   description, `.apm/instructions/netdata.instructions.md`, release notes.
 
 ## Non-goals
 
+- Protection against writing: no `--write`, no check of the SQL, no transaction of our own. The connection decides.
 - `netsql console`, the interactive version. It stays in the backlog, and so does retiring `Net.Code.SqlConsole`.
 - Parameters. SQL copied from code with `@age` in it needs a value in its place. Binding a value needs its database type,
   which SQLite, Oracle and DB2 do not tell; it can be added later without breaking anything.

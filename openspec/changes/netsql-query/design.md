@@ -1,40 +1,17 @@
 ## Context
 
-The other commands only have the database analyse SQL. This one runs it, on a connection that may be to production.
+The other commands only have the database analyse SQL. This one runs it.
 
 ## Decisions
 
-### Read-only by default, and how firm that is
+### The connection decides what is allowed
 
-Measured on 2026-12-29 on the test databases with the drivers the tests use, by trying to change a table:
+The command sends the SQL as it is, without a transaction of its own, so each statement commits as it does by default and a
+script can use its own transactions. After an error the batches that follow do not run, and the message names the batch.
 
-| Database | Protection | `INSERT` | `CREATE TABLE` | What got through |
-|---|---|---|---|---|
-| SQLite | file opened with `Mode=ReadOnly` | refused | refused | nothing we tried |
-| PostgreSQL | read-only transaction, and `default_transaction_read_only` on the session | refused | refused | `COMMIT; INSERT`, with the transaction alone |
-| MySQL | `SET SESSION TRANSACTION READ ONLY` | refused | refused | `COMMIT`, then making the session writable |
-| SQL Server | rollback only; it has no read-only transaction | rolled back | rolled back | `COMMIT; INSERT` and `ROLLBACK; INSERT` |
-| DB2 | rollback only | rolled back | rolled back | a block with `COMMIT` in it |
-| Oracle | `SET TRANSACTION READ ONLY` and rollback | rolled back (as `SYS`, for whom Oracle ignores read-only) | **created**: DDL commits by itself | DDL, and a block with `COMMIT` in it |
-
-So the database alone is not enough, least of all on Oracle. Two checks on the text come first: it must start with `SELECT`,
-`WITH` or `VALUES`, after comments, and must not contain the word `COMMIT` or `ROLLBACK` outside strings, quoted names and
-comments. Those stop every case in the last column. PostgreSQL also ends a transaction with `END`, which we cannot refuse
-because `CASE` uses it; there the setting on the session refuses the change.
-
-**This protects against mistakes, not against intent.** SQL can still call a function or, on SQL Server, `EXEC` a procedure
-that commits; on PostgreSQL, `END; BEGIN READ WRITE; INSERT ...; END` after a `SELECT` does change the table (measured); and a rollback does not give back sequence and identity values. Only a database user without write permission is a
-guarantee. The docs say this in those words.
-
-*Rejected:* parsing the SQL to decide whether it reads. We have no parser for six dialects, and a wrong "yes" is worse than a
-short rule that people can remember.
-
-### `--write` runs as the database does
-
-With `--write` there is no transaction from us and no check of the text: each statement commits as it does by default, and
-a script can use its own transactions. One transaction around everything would be safer, but breaks `VACUUM`,
-`CREATE DATABASE` and `CREATE INDEX CONCURRENTLY`. On Oracle, DDL would commit it anyway. After an error nothing else runs, and the
-message names the batch and says that earlier batches stay.
+*Rejected:* reading by default, with `--write` to change data. Measured on 2026-12-29: a read-only transaction or a rollback
+is easy to get around on every database but SQLite, and Oracle commits DDL regardless. Checks on the text to close those gaps would be
+a harness of workarounds that still is no guarantee. A database user without write permission is one, and it is the user's to configure.
 
 ### Not over MCP, and what that does not cover
 
@@ -63,8 +40,6 @@ and comments, optionally followed by a comment. We write a line-based splitter a
 
 ## Risks
 
-- **Someone runs the wrong thing on production.** Default without writing, the checks, and documentation of what they do not
-  stop.
+- **Someone runs the wrong thing on production.** As with any SQL client; `CLI.md` recommends a read-only user in one sentence.
 - **The simple promise is gone.** "Never runs your SQL" was easy to trust. The other commands and the MCP server keep it, and each
   text says which part it is about.
-- **False alarms:** a column named `commit` or `rollback` must be quoted, or needs `--write`. The message says so.
