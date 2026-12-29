@@ -433,6 +433,47 @@ public abstract class NetsqlTest<T>(DatabaseFixture<T> fixture, string provider)
         }
     }
 
+    /// <summary>What <c>netsql query</c> shows for the first row of ns_types, without the Guid.</summary>
+    protected virtual string ShownTypes => "1,true,1,5000000000,1.50,1.5,1.5,x,2026-12-27,13:14:00,2026-12-27 00:00:00,0x01";
+
+    /// <summary>A query that Oracle and DB2 accept too.</summary>
+    protected virtual string Third => "SELECT 1.0 / 3 AS third FROM ns_person";
+
+    private async Task<(int ExitCode, string Out, string Err)> QueryAsync(params string[] args)
+    {
+        var output = new StringWriter();
+        var errors = new StringWriter();
+        var environment = new ToolEnvironment(name => name == DB2DriverFile.Variable ? null : ConnectionString, _ => { }, null, ".", Databases.Create);
+        // with a decimal comma, which must not be in the output; it holds for this async method only
+        System.Globalization.CultureInfo.CurrentCulture = new("nl-BE");
+        var exitCode = await NetsqlCommandLine.RunAsync(["query", .. args, "--provider", provider], output, errors, environment);
+        return (exitCode, output.ToString().ReplaceLineEndings("\n"), errors.ToString().ReplaceLineEndings("\n"));
+    }
+
+    [Test]
+    public async Task Query_shows_rows_and_every_type()
+    {
+        var table = await QueryAsync("SELECT id, last_name FROM ns_person");
+        await Assert.That((table.ExitCode, table.Out.ToLowerInvariant(), table.Err)).IsEqualTo((0, "id  last_name\n--  ---------\n 1  null\n(1 row)\n", ""));
+        var types = await QueryAsync(TypesQuery.Replace(" v_guid,", "") + " ORDER BY id", "--csv");
+        await Assert.That((types.ExitCode, types.Err)).IsEqualTo((0, ""));
+        await Assert.That(types.Out.Split('\n')[1]).IsEqualTo(ShownTypes);
+        await Assert.That(types.Out.Split('\n')[2]).IsEqualTo("2,,,,,,,,,,,");
+        await Assert.That((await QueryAsync(Third, "--csv")).Out).Contains("\n0.333").Or.Contains("\n.333");
+    }
+
+    [Test]
+    public async Task Query_changes_data_and_shows_an_error()
+    {
+        var changed = await QueryAsync("UPDATE ns_person SET last_name = 'Roe'");
+        await Assert.That(changed).IsEqualTo((0, "", "(1 row affected)\n"));
+        await Assert.That(Db.Sql("SELECT last_name FROM ns_person").AsScalar<string>()).IsEqualTo("Roe");
+        var failed = await QueryAsync("SELECT nope FROM ns_person");
+        await Assert.That((failed.ExitCode, failed.Out)).IsEqualTo((2, ""));
+        await Assert.That(failed.Err).Contains("nope", StringComparison.OrdinalIgnoreCase);
+        await Assert.That(failed.Err.TrimEnd('\n')).DoesNotContain("\n");
+    }
+
     [Test]
     public async Task The_command_line_works_on_the_real_database()
     {
@@ -579,6 +620,9 @@ public class Sqlite(DatabaseFixture<MSSqLiteDb> fixture) : NetsqlTest<MSSqLiteDb
     protected override string IdType => "long";
 
     protected override string RecordName => nameof(SqliteTypes);
+
+    // it stores a boolean as a number, and a date as the text that was inserted
+    protected override string ShownTypes => "1,1,1,5000000000,1.5,1.5,1.5,x,2026-12-27,13:14,2026-12-27,0x01";
 
     protected override IReadOnlyList<object> ReadTypes() => [.. Db.Sql(TypesQuery + " ORDER BY id").AsEnumerable<SqliteTypes>()];
 
@@ -760,6 +804,9 @@ public class Oracle(DatabaseFixture<OracleDb> fixture) : NetsqlTest<OracleDb>(fi
     protected override Type WrongIdType => typeof(Guid);
 
     protected override string RecordName => nameof(OracleTypes);
+
+    // its DATE has a time
+    protected override string ShownTypes => "1,true,1,5000000000,1.5,1.5,1.5,x,2026-12-27 00:00:00,13:14:00,2026-12-27 00:00:00,0x01";
 
     protected override IReadOnlyList<object> ReadTypes() => [.. Db.Sql(TypesQuery + " ORDER BY id").AsEnumerable<OracleTypes>()];
 

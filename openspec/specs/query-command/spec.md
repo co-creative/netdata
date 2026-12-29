@@ -1,4 +1,10 @@
-## ADDED Requirements
+# query-command Specification
+
+## Purpose
+Lets a developer run SQL from the command line and see the rows, on the connection the other commands use. What the SQL may
+do is up to that connection.
+
+## Requirements
 
 ### Requirement: Run a query
 `netsql query` SHALL take SQL from an argument, from `--file <path>` or from standard input, run it once, and write the rows to
@@ -14,7 +20,7 @@ error.
 - **THEN** it exits with 2 and shows the database's message without connection details, and the SQL was sent once
 
 ### Requirement: SQL runs as given
-The command SHALL send the SQL unchanged, also when it changes data, without a check and without a transaction of its own. It SHALL
+The command SHALL send the SQL unchanged, except for the split at `GO`, also when it changes data, without a check and without a transaction of its own. It SHALL
 write the number of affected rows to standard error when the database tells it. After an error it SHALL NOT run the batches that
 follow, and with several batches SHALL say which one failed.
 

@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using System.Globalization;
 
 using Net.Code.ADONet.SourceGenerators.Sql;
@@ -106,6 +107,10 @@ internal sealed class OracleDatabase(ConnectionSettings settings) : IDatabase
         }
     }
 
+    public async Task<DbConnection> ConnectAsync(CancellationToken cancellationToken) => await OpenAsync(cancellationToken);
+
+    public string Explain(Exception e) => settings.Redact(Message(e));
+
     public async Task<QueryDescription> DescribeAsync(string sql, IReadOnlyDictionary<string, string> parameterTypes, CancellationToken cancellationToken)
     {
         if (FirstWord(sql) is not { } word || !Parsed.Contains(word))
@@ -210,11 +215,16 @@ internal sealed class OracleDatabase(ConnectionSettings settings) : IDatabase
         return new QueryColumn(c[7], type.Type, type.CSharpType, c[5] == "1" ? true : mayBeNull ? null : false);
     }
 
-    private NetsqlException Translate(OracleException e)
+    private static string Message(Exception e)
     {
         // the first line of a PL/SQL error is only the position
         var lines = e.Message.Split('\n', StringSplitOptions.TrimEntries);
-        var message = settings.Redact(lines[0].StartsWith("ORA-06550", StringComparison.Ordinal) && lines.Length > 1 ? $"{lines[0]} {lines[1]}" : lines[0]);
+        return lines[0].StartsWith("ORA-06550", StringComparison.Ordinal) && lines.Length > 1 ? $"{lines[0]} {lines[1]}" : lines[0];
+    }
+
+    private NetsqlException Translate(OracleException e)
+    {
+        var message = settings.Redact(Message(e));
         return e.Number switch
         {
             NoPrivilege or MissingPrivilege => new SqlNotAnalyzedException($"The login has no permission: {message}"),

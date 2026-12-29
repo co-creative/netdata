@@ -1,8 +1,9 @@
+using System.Data.Common;
 using System.Text.Json.Serialization;
 
 namespace Net.Code.ADONet.Tool.Database;
 
-/// <summary>What the commands ask a database. An implementation never executes SQL it is given.</summary>
+/// <summary>What the commands ask a database. Its own methods never execute SQL they are given; only <c>netsql query</c> does, on <see cref="ConnectAsync"/>.</summary>
 internal interface IDatabase
 {
     /// <summary>All tables and views, except the database's own.</summary>
@@ -18,6 +19,15 @@ internal interface IDatabase
 
     /// <summary>The database type of a parameter whose value has this C# type (<c>int</c>, <c>DateOnly</c>), or null.</summary>
     string? ParameterType(string csharpType);
+
+    /// <summary>An open connection for <c>netsql query</c>, which may write when the connection string allows it.</summary>
+    Task<DbConnection> ConnectAsync(CancellationToken cancellationToken);
+
+    /// <summary>The message of the driver's exception, without connection details.</summary>
+    string Explain(Exception e);
+
+    /// <summary>Whether <c>GO</c> separates the batches of a script.</summary>
+    bool SplitsAtGo => false;
 
     /// <summary>How the library compares column types with this database.</summary>
     TypeRules TypeRules => TypeRules.Default;

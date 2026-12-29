@@ -35,7 +35,8 @@ and comments, optionally followed by a comment. We write a line-based splitter a
 - A table holds at most 1000 rows, and says when there are more; `--max-rows` changes it. CSV has no limit and is written while
   reading.
 - Control characters in a table are escaped, so data cannot send commands to the terminal.
-- Values are the same in every culture: numbers with a point, dates in ISO 8601, binary as `0x...`.
+- Values are the same in every culture: numbers with a point, dates as `2026-12-29 13:05:00`, binary as `0x...`.
+- A value that the driver cannot give as a .NET type, such as an Oracle number with 38 digits, is shown as the driver's own text.
 - In CSV, `NULL` is an empty field and an empty text is `""`.
 
 ## Risks

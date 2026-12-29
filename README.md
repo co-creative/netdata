@@ -73,8 +73,8 @@ the CRUD helpers. `WithParameters(object)` uses reflection and is annotated as n
 ### Ask your database
 
 The `netsql` tool shows the schema of your database, describes a query, writes the record that
-reads it, and checks the SQL in a project against the database. It never runs the SQL you give it, and it is also an MCP
-server for coding agents. See [The netsql command](https://co-creative.github.io/netdata/CLI.html).
+reads it, and checks the SQL in a project against the database. Only `netsql query` runs the SQL you give it. The tool is
+also an MCP server for coding agents, which never runs SQL. See [The netsql command](https://co-creative.github.io/netdata/CLI.html).
 
 ## Documentation
 

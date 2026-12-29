@@ -32,8 +32,8 @@ accept or return a connection string, server name or environment variable name.
 - **THEN** the server keeps running, and the tool returns an error without connection details
 
 ### Requirement: No execution and no data
-No tool SHALL execute the SQL an agent supplies or return rows from tables. `db_describe` and `db_record` SHALL follow
-"Supplied SQL is never executed" of `database-tool`.
+No tool SHALL execute the SQL an agent supplies or return rows from tables; the server SHALL NOT offer `netsql query`. `db_describe` and `db_record` SHALL follow
+"Only query executes supplied SQL" of `database-tool`.
 
 #### Scenario: Destructive SQL
 - **WHEN** an agent calls `db_describe` with `DROP TABLE Person`

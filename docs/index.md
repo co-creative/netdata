@@ -64,7 +64,7 @@ public partial record Person(int Id, string Name, int? Age);
 <div>
 <h2>Ask your database</h2>
 <p class="lead">The <a href="CLI.html"><code>netsql</code></a> command shows what a query takes and returns, and writes the record that reads it.</p>
-<p>It also checks every SQL text in a project against the real schema, on your machine or in CI. It works with SQL Server, PostgreSQL, SQLite, MySQL, Oracle and DB2, and never runs the SQL you give it. Coding agents get the same facts through its <a href="MCP.html">MCP server</a>.</p>
+<p>It also checks every SQL text in a project against the real schema, on your machine or in CI. It works with SQL Server, PostgreSQL, SQLite, MySQL, Oracle and DB2, and only analyses your SQL, unless you ask it to run a query. Coding agents get the same facts through its <a href="MCP.html">MCP server</a>, which never runs SQL.</p>
 <p><a href="CLI.html">The netsql command →</a></p>
 </div>
 <div>

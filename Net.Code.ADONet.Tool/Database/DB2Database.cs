@@ -80,6 +80,10 @@ internal sealed partial class DB2Database(ConnectionSettings settings) : IDataba
         _ => null,
     };
 
+    public async Task<DbConnection> ConnectAsync(CancellationToken cancellationToken) => await OpenAsync(cancellationToken);
+
+    public string Explain(Exception e) => settings.Redact(WithoutPrefix(Databases.FirstLine(e.Message)));
+
     public async Task<QueryDescription> DescribeAsync(string sql, IReadOnlyDictionary<string, string> parameterTypes, CancellationToken cancellationToken)
     {
         var text = SqlText.Parse(sql);

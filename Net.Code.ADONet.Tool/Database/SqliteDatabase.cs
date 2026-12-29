@@ -1,3 +1,5 @@
+using System.Data.Common;
+
 using Microsoft.Data.Sqlite;
 
 using Net.Code.ADONet.SourceGenerators.Sql;
@@ -71,6 +73,10 @@ internal sealed class SqliteDatabase(ConnectionSettings settings) : IDatabase
             throw new NetsqlException($"Reading the schema failed: {settings.Redact(e.Message)}");
         }
     }
+
+    public async Task<DbConnection> ConnectAsync(CancellationToken cancellationToken) => await OpenAsync(cancellationToken, write: true);
+
+    public string Explain(Exception e) => settings.Redact(Databases.FirstLine(e.Message));
 
     public async Task<QueryDescription> DescribeAsync(string sql, IReadOnlyDictionary<string, string> parameterTypes, CancellationToken cancellationToken)
     {
@@ -236,11 +242,11 @@ internal sealed class SqliteDatabase(ConnectionSettings settings) : IDatabase
         return result;
     }
 
-    private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
+    private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken, bool write = false)
     {
         var builder = new SqliteConnectionStringBuilder(settings.ConnectionString) { Pooling = false };
-        // read-only, so that a wrong path does not create a file
-        if (builder.Mode != SqliteOpenMode.Memory) builder.Mode = SqliteOpenMode.ReadOnly;
+        // never create a file, which a wrong path would do
+        if (builder.Mode != SqliteOpenMode.Memory) builder.Mode = write && builder.Mode != SqliteOpenMode.ReadOnly ? SqliteOpenMode.ReadWrite : SqliteOpenMode.ReadOnly;
         var connection = new SqliteConnection(builder.ConnectionString);
         try
         {

@@ -9,12 +9,12 @@ public class CommandLineTests
     private readonly Netsql _netsql = new();
 
     [Test]
-    public async Task Help_says_that_the_SQL_is_never_run_and_lists_the_commands()
+    public async Task Help_says_which_command_runs_SQL_and_lists_the_commands()
     {
         var result = await _netsql.RunAsync("--help");
         await Assert.That(result.ExitCode).IsEqualTo(0);
-        await Assert.That(result.Out).Contains("never runs the SQL");
-        foreach (var command in new[] { "schema", "describe", "record", "check", "mcp" })
+        await Assert.That(result.Out).Contains("Only 'netsql query' runs the SQL");
+        foreach (var command in new[] { "schema", "describe", "record", "check", "query", "mcp" })
             await Assert.That(result.Out).Contains($"\n  {command} ");
     }
 

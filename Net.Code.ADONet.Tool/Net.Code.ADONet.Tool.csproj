@@ -12,7 +12,7 @@
     <PackageId>Net.Code.ADONet.Tool</PackageId>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Title>netsql</Title>
-    <Description>The netsql command: the facts of a database that SQL in C# code depends on, for SQL Server, PostgreSQL, SQLite, MySQL, Oracle and DB2. Write the schema as JSON, describe the parameters and result columns of a query, write the record that reads it, and check the constant SQL of a project that uses Net.Code.ADONet. netsql mcp runs the same operations for AI agents (Model Context Protocol). It never runs the SQL it is given.</Description>
+    <Description>The netsql command: the facts of a database that SQL in C# code depends on, for SQL Server, PostgreSQL, SQLite, MySQL, Oracle and DB2. Write the schema as JSON, describe the parameters and result columns of a query, write the record that reads it, check the constant SQL of a project that uses Net.Code.ADONet, and run a query to see its rows. netsql mcp offers the same operations, except running a query, to AI agents (Model Context Protocol). Only netsql query runs the SQL it is given.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://co-creative.github.io/netdata/CLI.html</PackageProjectUrl>
     <!-- There is no earlier version on nuget.org, and a tool has no public API to compare. -->

@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -99,6 +100,12 @@ internal sealed partial class SqlServerDatabase(ConnectionSettings settings) : I
         "TimeOnly" or "TimeSpan" => "time",
         _ => null,
     };
+
+    public async Task<DbConnection> ConnectAsync(CancellationToken cancellationToken) => await OpenAsync(cancellationToken);
+
+    public string Explain(Exception e) => settings.Redact(e is SqlException { Errors: [var first, ..] } ? first.Message : e.Message);
+
+    public bool SplitsAtGo => true;
 
     public async Task<QueryDescription> DescribeAsync(string sql, IReadOnlyDictionary<string, string> parameterTypes, CancellationToken cancellationToken)
     {

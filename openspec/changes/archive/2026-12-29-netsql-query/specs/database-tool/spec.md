@@ -38,7 +38,7 @@ comments, and `PRAGMA` and `ATTACH` on SQLite. It SHALL open a SQLite file read-
 ### Requirement: Exit codes and output streams
 The tool SHALL exit with 0 on success, 1 when `check` finds problems, and 2 when it could not do its work. Results SHALL
 go to standard output, errors as one line to standard error, and nothing SHALL go to standard output when the exit code
-is 2, except the rows that `query --csv` wrote before the error.
+is 2, except the rows that `query` wrote before the error.
 
 #### Scenario: Usage error
 - **WHEN** an unknown option is given

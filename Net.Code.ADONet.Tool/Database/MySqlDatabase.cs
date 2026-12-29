@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Data.Common;
 using System.Globalization;
 using System.Reflection;
 
@@ -59,6 +60,10 @@ internal sealed class MySqlDatabase(ConnectionSettings settings) : IDatabase
 
     /// <summary>MySQL never asks: where it cannot deduce a type, it takes text.</summary>
     public string? ParameterType(string csharpType) => null;
+
+    public async Task<DbConnection> ConnectAsync(CancellationToken cancellationToken) => await OpenAsync(cancellationToken);
+
+    public string Explain(Exception e) => settings.Redact(e.Message);
 
     public async Task<QueryDescription> DescribeAsync(string sql, IReadOnlyDictionary<string, string> parameterTypes, CancellationToken cancellationToken)
     {

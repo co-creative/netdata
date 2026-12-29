@@ -17,8 +17,8 @@ project itself is still called yadal; the Claude Code plugin and skill are `netd
   and `IMapToTable<T>` implementations the generic read methods and the CRUD helpers require, and the ADONET001 to ADONET008 diagnostics.
   Next to it is `Net.Code.ADONet.CodeFixes`: a diagnostic with a code fix must come from an analyzer, not from the
   generator. `tools/ci-extra.sh` runs `dotnet format` with the packed package.
-- Tool: `Net.Code.ADONet.Tool` (command `netsql`, also an MCP server; all six databases). It never executes SQL it
-  is given, and never shows the connection string. It links the analyzer's source files (`Sql/`, `ColumnNames.cs`,
+- Tool: `Net.Code.ADONet.Tool` (command `netsql`, also an MCP server; all six databases). Only `netsql query`
+  executes SQL it is given, never over MCP; no command shows the connection string. It links the analyzer's source files (`Sql/`, `ColumnNames.cs`,
   `SourceGenerationHelper.cs`) and compiles them against the latest Roslyn; the generator stays on an older one. Tests:
   `Net.Code.ADONet.Tool.Tests` (a fake database) and `NetsqlTest` in the integration tests.
 - Tests (TUnit): `Net.Code.ADONet.Tests.Unit` and `Net.Code.ADONet.SourceGenerators.Tests` (Verify snapshots), run by

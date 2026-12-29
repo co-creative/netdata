@@ -141,7 +141,7 @@ At run time:
 
 ## Ask the database
 
-When the `netsql` tool or its MCP server is available, use it instead of guessing names, types and nullability. It never runs the SQL.
+When the `netsql` tool or its MCP server is available, use it instead of guessing names, types and nullability. These commands never run the SQL. `netsql query` does run it, and can change data: use it only when the user asks for it.
 
 | Question | Command | MCP tool |
 |---|---|---|

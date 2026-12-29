@@ -1,8 +1,8 @@
 # The netsql command
 
-`netsql` is a .NET tool that asks your database what your SQL needs to know: which columns a table has, what type a parameter must be, which result columns can be `NULL`. It writes the record that reads a query, and checks the SQL in a project against the real schema. It works with SQL Server, PostgreSQL, SQLite, MySQL, Oracle and DB2.
+`netsql` is a .NET tool that asks your database what your SQL needs to know: which columns a table has, what type a parameter must be, which result columns can be `NULL`. It writes the record that reads a query, checks the SQL in a project against the real schema, and can run a query to show its rows. It works with SQL Server, PostgreSQL, SQLite, MySQL, Oracle and DB2.
 
-It never runs the SQL you give it. The database only analyses the text; see [What it does with your SQL](#what-it-does-with-your-sql).
+Only [`netsql query`](#query) runs the SQL you give it. For the other commands the database only analyses the text; see [What it does with your SQL](#what-it-does-with-your-sql).
 
 ## Install
 
@@ -32,9 +32,9 @@ netsql schema
 
 In PowerShell: `$env:NETSQL_CONNECTION = "..."`. The password, the user and the server name are removed from error messages.
 
-Use a login that can only read. The tool needs no more than that, except on SQL Server, which describes an `INSERT`, `UPDATE` or `DELETE` only for a login that may run it.
+Use a login that can only read, unless you want to change data with [`netsql query`](#query). The tool needs no more than that, except on SQL Server, which describes an `INSERT`, `UPDATE` or `DELETE` only for a login that may run it.
 
-The connection string is the one of the .NET driver: Microsoft.Data.SqlClient, Npgsql, Microsoft.Data.Sqlite, MySqlConnector, Oracle.ManagedDataAccess or IBM.Data.Db2. SQLite needs a file (`Data Source=shop.db`), which the tool opens read-only.
+The connection string is the one of the .NET driver: Microsoft.Data.SqlClient, Npgsql, Microsoft.Data.Sqlite, MySqlConnector, Oracle.ManagedDataAccess or IBM.Data.Db2. SQLite needs a file (`Data Source=shop.db`), which the tool never creates, and opens read-only except for `query`.
 
 ### The DB2 driver
 
@@ -48,9 +48,10 @@ IBM's driver is not a part of the tool: it is large, and has a license of its ow
 | [`netsql describe`](#describe) | Shows the parameters and result columns of a query. |
 | [`netsql record`](#record) | Writes the `[MapFromDataRecord]` record that reads a query. |
 | [`netsql check`](#check) | Checks every constant `db.Sql("...")` in a C# project. |
-| [`netsql mcp`](MCP.md) | Runs an MCP server for agents with the same operations. |
+| [`netsql query`](#query) | Runs SQL and shows the rows. |
+| [`netsql mcp`](MCP.md) | Runs an MCP server for agents with the same operations, except `query`. |
 
-`describe` and `record` take the SQL as an argument, from a file with `--file <path>`, or from standard input. SQL that starts with `--` looks like an option: put it in a file or on standard input.
+`describe`, `record` and `query` take the SQL as an argument, from a file with `--file <path>`, or from standard input. SQL that starts with `--` looks like an option: put it in a file or on standard input.
 
 ## schema
 
@@ -194,17 +195,43 @@ In CI, run it against a database that has your migrations applied:
     NETSQL_CONNECTION: ${{ secrets.READER_CONNECTION }}
 ```
 
+## query
+
+```sh
+netsql query "SELECT Id, Name FROM Person WHERE Age >= 18"
+```
+
+```text
+Id  Name
+--  ----
+ 1  Ann
+ 2  NULL
+(2 rows)
+```
+
+`query` runs the SQL as it is, also when it changes data, and without a transaction of its own. What it may do is up to the connection: to be sure that nothing changes, use a login that can only read, or `Mode=ReadOnly` in the connection string of a SQLite file. It runs the SQL once, and does not try again after an error.
+
+- **A table** shows at most 1000 rows; `--max-rows` changes that. The limit is on what is shown: the database still runs the whole query.
+- **`--csv`** writes all rows as CSV, for one result: `netsql query --file report.sql --csv > report.csv`. `NULL` is an empty field, and an empty text is `""`.
+- **Values** look the same on every machine: `1.5`, `2026-12-29 13:05:00`, `0x01FF`. A SQLite value is shown as it is stored.
+- **The number of rows that a statement changed** goes to standard error.
+- **Parameters** are not supported: replace `@age` with a value. MySQL gives no error for one, because `@age` is a variable there, which is `NULL`.
+- **`GO`**, on a line of its own, separates the batches of a SQL Server script. After an error, the batches that follow do not run. `GO 5`, which repeats a batch, is refused.
+- **Oracle** runs one statement or PL/SQL block at a time.
+
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
 | 0 | The command did its work; `check` found no problems. |
 | 1 | `check` found problems. |
-| 2 | The command could not do its work: a usage error, no connection, invalid SQL for `describe` or `record`, or a project that does not load. |
+| 2 | The command could not do its work: a usage error, no connection, invalid SQL for `describe`, `record` or `query`, or a project that does not load. |
 
-Results go to standard output. With exit code 2 there is one line on standard error and nothing on standard output.
+Results go to standard output. With exit code 2 there is one line on standard error and nothing on standard output, except the rows that `query` wrote before the error.
 
 ## What it does with your SQL
+
+`query` runs it. For the other commands:
 
 | Database | How the SQL is analysed |
 |---|---|
@@ -215,4 +242,4 @@ Results go to standard output. With exit code 2 there is one line on standard er
 | Oracle | `DBMS_SQL.PARSE` and `DBMS_SQL.DESCRIBE_COLUMNS3`. `PARSE` would run DDL, so the tool sends only queries, `INSERT`, `UPDATE`, `DELETE`, `MERGE` and PL/SQL blocks, and refuses everything else. |
 | DB2 | The statement is prepared and described (`CommandBehavior.SchemaOnly`), never executed, in a transaction that is rolled back. |
 
-So `netsql describe "DROP TABLE Orders"` leaves the table alone. The only queries the tool runs are its own, on the system catalog.
+So `netsql describe "DROP TABLE Orders"` leaves the table alone. The only queries these commands run are their own, on the system catalog.

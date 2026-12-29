@@ -8,12 +8,12 @@ result columns), and checks a project's SQL against them, without running that S
 
 ### Requirement: Tool package
 The package `Net.Code.ADONet.Tool` SHALL install a .NET tool with the command `netsql` and the subcommands `schema`,
-`describe`, `record`, `check` and `mcp`. It SHALL have the same version as `Net.Code.ADONet`, and SHALL run on .NET 10
+`describe`, `record`, `check`, `query` and `mcp`. It SHALL have the same version as `Net.Code.ADONet`, and SHALL run on .NET 10
 and later. The `Net.Code.ADONet` package SHALL NOT gain a dependency because of it.
 
 #### Scenario: Newer runtime
 - **WHEN** the tool runs on a machine that has only the .NET 11 runtime
-- **THEN** `netsql --help` succeeds, says that the tool never runs the SQL it is given, and lists the five subcommands
+- **THEN** `netsql --help` succeeds, says that only `query` runs SQL, and lists the six subcommands
 
 ### Requirement: Connection from the environment
 The tool SHALL read the connection string from the environment variable `NETSQL_CONNECTION`, or from the variable that
@@ -32,18 +32,6 @@ the connection string, or a password from it, to any output, error message or lo
 #### Scenario: Unsupported provider
 - **WHEN** the provider is `access`
 - **THEN** the tool exits with 2 and names the supported providers
-
-### Requirement: Supplied SQL is never executed
-No command SHALL execute the SQL it is given or finds in a project. The tool SHALL only ask the database to analyse it,
-and otherwise run its own fixed catalog queries.
-
-#### Scenario: Statement that changes data
-- **WHEN** `describe` is given `DELETE FROM Person` or `INSERT INTO Person (Name) VALUES ('x') RETURNING Id`
-- **THEN** it reports the parameters and result columns, and the rows of `Person` are unchanged
-
-#### Scenario: Several statements
-- **WHEN** `describe` is given `SELECT 1; COMMIT; DROP TABLE Person`
-- **THEN** `Person` still exists afterwards, whether describing succeeds or fails
 
 ### Requirement: Schema
 `netsql schema` SHALL write a JSON document with a format version and, for each table and view, its schema, name, kind,
@@ -155,7 +143,7 @@ with `--json`.
 ### Requirement: Exit codes and output streams
 The tool SHALL exit with 0 on success, 1 when `check` finds problems, and 2 when it could not do its work. Results SHALL
 go to standard output, errors as one line to standard error, and nothing SHALL go to standard output when the exit code
-is 2.
+is 2, except the rows that `query` wrote before the error.
 
 #### Scenario: Usage error
 - **WHEN** an unknown option is given
@@ -178,7 +166,8 @@ numbers that may not fit.
 
 ### Requirement: SQL that analysis would execute
 The tool SHALL refuse, as not analysed, SQL that the database would execute while analysing it: DDL on Oracle, also behind
-comments, and `PRAGMA` and `ATTACH` on SQLite. It SHALL open a SQLite file read-only and SHALL NOT create one.
+comments, and `PRAGMA` and `ATTACH` on SQLite. It SHALL open a SQLite file read-only, except for
+`query`, which opens it as the connection string says, and SHALL NOT create one.
 
 #### Scenario: DDL behind a comment
 - **WHEN** `describe` gets `/* /* */ DROP TABLE person /* */ */ SELECT 1 FROM dual` on Oracle
@@ -191,3 +180,15 @@ packages folder. When there is none, it SHALL exit with 2 and say how to get it.
 #### Scenario: No driver
 - **WHEN** the provider is `db2` and the driver is not on the machine
 - **THEN** the error names the NuGet package and `NETSQL_DB2_DRIVER`
+
+### Requirement: Only query executes supplied SQL
+No command except `query` SHALL execute the SQL it is given or finds in a project. The other commands SHALL only ask the database to analyse it,
+and otherwise run their own fixed catalog queries.
+
+#### Scenario: Statement that changes data
+- **WHEN** `describe` is given `DELETE FROM Person` or `INSERT INTO Person (Name) VALUES ('x') RETURNING Id`
+- **THEN** it reports the parameters and result columns, and the rows of `Person` are unchanged
+
+#### Scenario: Several statements
+- **WHEN** `describe` is given `SELECT 1; COMMIT; DROP TABLE Person`
+- **THEN** `Person` still exists afterwards, whether describing succeeds or fails

@@ -32,7 +32,7 @@ internal static class NetsqlCommandLine
     }
 
     private static RootCommand Build(ToolEnvironment environment) => new(
-        "netsql asks a database about its schema and your SQL. It never runs the SQL it is given.\n\n" +
+        "netsql asks a database about its schema and your SQL. Only 'netsql query' runs the SQL it is given.\n\n" +
         $"Databases: {ConnectionSettings.Supported}.\n\n" +
         $"The connection string comes from the environment variable {ConnectionSettings.DefaultConnectionVariable}, the provider from --provider or {ConnectionSettings.ProviderVariable}.")
     {
@@ -40,6 +40,7 @@ internal static class NetsqlCommandLine
         Describe(environment),
         Record(environment),
         Check(environment),
+        Query(environment),
         Mcp(environment),
     };
 
@@ -132,6 +133,31 @@ internal static class NetsqlCommandLine
         return command;
     }
 
+    private static Command Query(ToolEnvironment environment)
+    {
+        var connection = new ConnectionOptions();
+        var sql = new SqlOptions();
+        var csv = new Option<bool>("--csv") { Description = "Write CSV, with all rows." };
+        var maxRows = new Option<int?>("--max-rows") { Description = $"The most rows to show in a table. Default: {QueryCommand.DefaultMaxRows}.", HelpName = "number" };
+        var command = new Command("query", "Run SQL and show the rows. It can change data when the connection allows it.");
+        sql.AddTo(command, parameters: false);
+        command.Add(csv);
+        command.Add(maxRows);
+        connection.AddTo(command);
+        command.SetAction((parsed, cancellationToken) => ExecuteAsync(parsed, async () =>
+        {
+            var max = parsed.GetValue(maxRows);
+            if (max < 1) throw new NetsqlException("--max-rows must be at least 1.");
+            if (max is not null && parsed.GetValue(csv)) throw new NetsqlException("--max-rows is for a table; CSV has all rows.");
+            var text = await sql.ReadAsync(parsed, environment, cancellationToken);
+            // the rows are written as they come, and not at the end
+            await QueryCommand.RunAsync(connection.Open(parsed, environment), text, parsed.GetValue(csv) ? null : max ?? QueryCommand.DefaultMaxRows,
+                parsed.InvocationConfiguration.Output, parsed.InvocationConfiguration.Error, cancellationToken);
+            return ("", ExitCodes.Success);
+        }));
+        return command;
+    }
+
     private static Command Mcp(ToolEnvironment environment)
     {
         var connection = new ConnectionOptions();
@@ -165,7 +191,7 @@ internal static class NetsqlCommandLine
         return command;
     }
 
-    /// <summary>Runs a command's work. Output is written only once the work is complete.</summary>
+    /// <summary>Runs a command's work. Its output is written only once the work is complete.</summary>
     private static async Task<int> ExecuteAsync(ParseResult parsed, Func<Task<(string Output, int ExitCode)>> work)
     {
         var stderr = parsed.InvocationConfiguration.Error;
@@ -275,11 +301,11 @@ internal static class NetsqlCommandLine
             HelpName = "name=type",
         };
 
-        public void AddTo(Command command)
+        public void AddTo(Command command, bool parameters = true)
         {
             command.Add(_sql);
             command.Add(_file);
-            command.Add(_parameters);
+            if (parameters) command.Add(_parameters);
         }
 
         public IReadOnlyDictionary<string, string> ParameterTypes(ParseResult parsed) => DescribeCommand.ParameterTypes(parsed.GetValue(_parameters) ?? []);

@@ -38,5 +38,6 @@ Other clients use the same command and arguments, some in another file. If a cli
 
 - **You choose the database.** The connection and the provider are fixed when the server starts. No tool takes or returns a connection string, a server name or the name of a variable.
 - **SQL is analysed, not run**, as described in [What it does with your SQL](CLI.md#what-it-does-with-your-sql). Use a login that can only read all the same.
+- **An agent with a shell can do more than these tools.** The command [`netsql query`](CLI.md#query) runs SQL, and is not one of the tools. An agent that may run commands can still use it, when the connection string is in the environment of its shell. The login decides what it can do then.
 - **`db_check` checks only the project you named**, and evaluates its build files, as `dotnet build` does. An agent that may edit the project can change those files. Leave `--project` out if the agent must not run code.
 - **Names, view columns and messages come from the database.** They could contain text that is meant to steer an agent. The server tells the agent that they are data, but cannot prevent it from reading them.

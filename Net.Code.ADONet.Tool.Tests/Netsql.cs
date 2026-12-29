@@ -1,3 +1,7 @@
+using System.Data.Common;
+
+using Microsoft.Data.Sqlite;
+
 using Net.Code.ADONet.Tool.Cli;
 using Net.Code.ADONet.Tool.Database;
 
@@ -65,6 +69,21 @@ internal sealed class FakeDatabase : IDatabase
         Described.Add((sql, parameterTypes));
         return Task.FromResult(Answer(sql));
     }
+
+    /// <summary>The SQLite database that <c>netsql query</c> gets.</summary>
+    public string Connection { get; set; } = "Data Source=:memory:";
+
+    /// <summary>As SQL Server.</summary>
+    public bool SplitsAtGo => true;
+
+    public async Task<DbConnection> ConnectAsync(CancellationToken cancellationToken)
+    {
+        var connection = new SqliteConnection(Connection);
+        await connection.OpenAsync(cancellationToken);
+        return connection;
+    }
+
+    public string Explain(Exception e) => e.Message;
 
     public string? ParameterType(string csharpType) => csharpType == "string" ? "nvarchar(4000)" : null;
 
