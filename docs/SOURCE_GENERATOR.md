@@ -34,11 +34,14 @@ public static partial class ProductMapper
 partial record Product : IMapFromDataRecord<Product>
 {
     static Product IMapFromDataRecord<Product>.Map(IDataRecord record) => ProductMapper.ToProduct(record);
+    static Product IMapFromDataRecord<Product>.Map(IDataRecord record, ReadOnlySpan<int> ordinals) => ...;
     static IReadOnlyList<MappedColumn> IMapFromDataRecord<Product>.Columns => ...;
 }
 ```
 
-The interface is implemented explicitly, so `Product` gets no new public member, and a `Map` method of your own does not clash with it. `ProductMapper.ToProduct` can be passed as a mapping function, `AsEnumerable(ProductMapper.ToProduct)`, and `record.ToProduct()` works inside your own reader loop. The method looks up the column ordinals by name for every row, so it does not depend on the column order and stays correct when one type is read by different queries.
+The interface is implemented explicitly, so `Product` gets no new public member, and a `Map` method of your own does not clash with it. `ProductMapper.ToProduct` can be passed as a mapping function, `AsEnumerable(ProductMapper.ToProduct)`, and `record.ToProduct()` works inside your own reader loop.
+
+`AsEnumerable<Product>()` and the other generic read methods look up the position of each column by name once per result set, and map every row with the second `Map`. The result does not depend on the column order, also when different queries read the same type. `ProductMapper.ToProduct` gets one record at a time, so it looks up the positions for every row. For many rows, prefer `AsEnumerable<Product>()`.
 
 A class or struct is created through its parameterless constructor, a record (also a `record struct`) through the constructor that takes the most of its properties. Every other property that the generated code can set, inherited ones included, is set from its column. Properties that it cannot set (computed, get-only, private setter, static) are not mapped, nor are properties marked `[NotMapped]`. Such a property that is `required`, or a constructor parameter of a record, gets the default value of its type. A type that a mapper cannot create is error [`ADONET006`](ANALYZERS.md#adonet006-type-cannot-be-created-by-a-mapper).
 

@@ -45,6 +45,8 @@ namespace Net.Code.ADONet.Tests.Unit
 
         public void SetMultiResultSet<T>(IEnumerable<IEnumerable<T>> list) => _dataReader = list.AsMultiDataReader();
 
+        public void SetReader(DbDataReader reader) => _dataReader = reader;
+
         public void SetScalarValue<T>(T value) => _scalarValue = value;
 
         public void SetNonQueryResult(int nonQueryResult) => _nonQueryResult = nonQueryResult;

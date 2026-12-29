@@ -5,7 +5,7 @@ using Dapper;
 using Microsoft.Data.Sqlite;
 using Net.Code.ADONet;
 
-var summary = BenchmarkRunner.Run<Benchmarks>();
+BenchmarkSwitcher.FromAssembly(typeof(Benchmarks).Assembly).Run(args);
 
 public class Benchmarks
 {

@@ -38,7 +38,7 @@ public sealed class TableColumn<T>(string property, Type type)
     /// <summary>The name in <c>[Column]</c>, used as written; null when the naming convention of the database gives it.</summary>
     public string? Name { get; init; }
 
-    /// <summary>The column name that <see cref="IMapFromDataRecord{T}.Map"/> reads; null when it does not read this column.</summary>
+    /// <summary>The column name that <see cref="IMapFromDataRecord{T}.Map(IDataRecord)"/> reads; null when it does not read this column.</summary>
     public string? MappedName { get; init; }
 
     /// <summary>Whether the column is the key, or a part of it.</summary>

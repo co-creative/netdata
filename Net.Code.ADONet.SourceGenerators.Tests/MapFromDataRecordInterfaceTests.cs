@@ -54,6 +54,45 @@ public class MapFromDataRecordInterfaceTests
     }
 
     [Test]
+    [Arguments("public partial record Person(string First, string Last);")]
+    [Arguments("public partial record Person(string First) { public string? Last { get; init; } }")]
+    [Arguments("public partial class Person { public string? First { get; set; } public string? Last { get; set; } }")]
+    [Arguments("public partial class Person : Base { public string? Last { get; set; } } public class Base { public string? First { get; set; } }")]
+    [Arguments("public partial struct Person { public string? First { get; set; } public string? Last { get; set; } }")]
+    [Arguments("public readonly partial record struct Person(string First, string Last);")]
+    [Arguments("public partial record @Person(string First, string Last);")]
+    public async Task MapWithOrdinals_ReadsTheGivenPositions_InTheOrderOfColumns(string declaration)
+    {
+        var (assembly, diagnostics) = Generated.Compile($$"""
+            using Net.Code.ADONet;
+            namespace My.Namespace;
+
+            [MapFromDataRecord]
+            {{declaration}}
+
+            public static class Reader
+            {
+                // positions by name, but in the row that has the two names swapped
+                public static T Read<T>(System.Data.IDataRecord record) where T : IMapFromDataRecord<T>
+                    => T.Map(record, System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(T.Columns, c => c.Name == "First" ? 1 : 0)));
+            }
+            """);
+        await Assert.That(diagnostics).IsEmpty();
+
+        var table = new DataTable();
+        table.Columns.Add("First", typeof(string));
+        table.Columns.Add("Last", typeof(string));
+        table.Rows.Add("position 0", "position 1");
+        using var reader = table.CreateDataReader();
+        await Assert.That(reader.Read()).IsTrue();
+
+        var person = assembly.GetType("My.Namespace.Person", throwOnError: true)!;
+        var result = Generated.Read(assembly, person, reader);
+        await Assert.That(person.GetProperty("First")!.GetValue(result)).IsEqualTo("position 1");
+        await Assert.That(person.GetProperty("Last")!.GetValue(result)).IsEqualTo("position 0");
+    }
+
+    [Test]
     public async Task PositionalRecord_WithOneProperty_GetsAMapper()
     {
         // its copy constructor also has one parameter

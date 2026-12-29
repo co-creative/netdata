@@ -14,7 +14,16 @@ public interface IMapFromDataRecord<T> where T : IMapFromDataRecord<T>
     static abstract T Map(IDataRecord record);
 
     /// <summary>
-    /// The columns that <see cref="Map"/> reads, one per mapped property. The generic read methods check them
+    /// Maps the current row of <paramref name="record"/> to a new instance of <typeparamref name="T"/>, with column
+    /// positions that were looked up before. The generic read methods look them up once per result set, and call this
+    /// method for each row. The source generator implements it; by default it calls <see cref="Map(IDataRecord)"/>.
+    /// </summary>
+    /// <param name="record">the record, on the row to map</param>
+    /// <param name="ordinals">the position in <paramref name="record"/> of each of the <see cref="Columns"/>, in the same order</param>
+    static virtual T Map(IDataRecord record, ReadOnlySpan<int> ordinals) => T.Map(record);
+
+    /// <summary>
+    /// The columns that <see cref="Map(IDataRecord)"/> reads, one per mapped property. The generic read methods check them
     /// against the result before the first row, and throw <see cref="MappingException"/> on a mismatch.
     /// </summary>
     static abstract IReadOnlyList<MappedColumn> Columns { get; }

@@ -36,11 +36,18 @@ namespace Net.Code.ADONet.SourceGenerators
             // Ordinals are resolved on every call: the same type may be mapped from
             // different queries whose columns come back in a different order, so
             // caching them (e.g. in static fields) would silently map wrong values.
+            // The read methods of the library know the result set: they resolve them once and call __Map for each row.
             builder.WriteLine($"public static {mapper.FullName} To{mapper.Name}(this IDataRecord record)")
+                .WriteOpeningBracket()
+                .WriteLine($"global::System.ReadOnlySpan<int> ordinals = stackalloc int[] {{ {string.Join(", ", mapper.Properties.Select(p => $"record.GetOrdinal({Literal(p.ColumnName)})"))} }};")
+                .WriteLine("return __Map(record, ordinals);")
+                .WriteClosingBracket();
+            // ordinals: in the order of IMapFromDataRecord<T>.Columns
+            builder.WriteLine($"internal static {mapper.FullName} __Map(IDataRecord record, global::System.ReadOnlySpan<int> ordinals)")
                 .WriteOpeningBracket();
-            foreach (var p in mapper.Properties)
+            foreach (var (p, i) in mapper.Properties.Select((p, i) => (p, i)))
             {
-                builder.WriteLine($"var {OrdinalVariable(p)} = record.GetOrdinal({Literal(p.ColumnName)});");
+                builder.WriteLine($"var {OrdinalVariable(p)} = ordinals[{i}];");
             }
 
             void WriteRequired()
@@ -111,6 +118,7 @@ namespace Net.Code.ADONet.SourceGenerators
                 builder.WriteLine($"partial {mapper.Keyword} {mapper.Name} : {@interface}{(implementTable ? ", " + tableInterface : "")}")
                     .WriteOpeningBracket()
                     .WriteLine($"static {mapper.FullName} {@interface}.Map(global::System.Data.IDataRecord record) => {mapper.MapperNamespace}{mapperName}.To{mapper.Name}(record);")
+                    .WriteLine($"static {mapper.FullName} {@interface}.Map(global::System.Data.IDataRecord record, global::System.ReadOnlySpan<int> ordinals) => {mapper.MapperNamespace}{mapperName}.__Map(record, ordinals);")
                     // the same columns, in the same order, as the GetOrdinal calls in the mapper
                     .WriteLine($"private static readonly global::Net.Code.ADONet.MappedColumn[] __mappedColumns = new global::Net.Code.ADONet.MappedColumn[] {{ {columns} }};")
                     .WriteLine($"static global::System.Collections.Generic.IReadOnlyList<global::Net.Code.ADONet.MappedColumn> {@interface}.Columns => __mappedColumns;");

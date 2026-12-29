@@ -2,8 +2,8 @@
 
 A generated mapper calls `GetOrdinal` for every column on every row. The columns of a result set do not change between its
 rows, so all calls after the first row are wasted. Measured against 8.0.0 (see `design.md`), one lookup per result set
-makes reading 1000 rows of 13 columns take 75% less time on PostgreSQL, 23% on SQL Server and 14% on SQLite. A single row costs
-the same as before.
+makes reading 1000 rows of 13 columns take 69% less time on PostgreSQL, 21% on SQL Server and 8% on SQLite.
+A single row costs the same as before.
 
 ## What Changes
 

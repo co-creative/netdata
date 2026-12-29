@@ -9,9 +9,15 @@
     <PackageReference Include="BenchmarkDotNet" />
     <PackageReference Include="Dapper" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Npgsql" />
   </ItemGroup>
 
-  <ItemGroup>
+  <!-- to compare with a release: dotnet run -c Release -p:AdoNetVersion=8.0.0 (artifacts path: see ManyRows.cs) -->
+  <ItemGroup Condition="'$(AdoNetVersion)' != ''">
+    <PackageReference Include="Net.Code.ADONet" VersionOverride="$(AdoNetVersion)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(AdoNetVersion)' == ''">
     <ProjectReference Include="..\..\Net.Code.ADONet\Net.Code.ADONet.csproj" />
     <ProjectReference Include="..\..\Net.Code.ADONet.SourceGenerators\Net.Code.ADONet.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

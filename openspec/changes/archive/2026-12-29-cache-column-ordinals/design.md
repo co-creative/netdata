@@ -20,6 +20,16 @@ The candidates do not differ beyond the noise, and neither do any of the methods
 row on a server. Allocations grow by about 80 bytes per result set, not per row. The benchmark leaves out the column check
 before the first row, which costs the same in every variant.
 
+**The finished code**, `samples/benchmark` (`ManyRows`) through `AsEnumerable<T>()`, with the 8.0.0 package and with this change:
+
+| Database | 1000 rows, 13 columns | 1000 rows, 2 columns |
+|---|---:|---:|
+| PostgreSQL | 1332 -> 418 us (-69%) | 318 -> 203 us (-36%) |
+| SQL Server | 605 -> 477 us (-21%) | 263 -> 256 us (noise) |
+| SQLite | 1763 -> 1621 us (-8%) | 277 -> 276 us (noise) |
+
+One row costs the same within the noise, and each result set allocates 40 to 90 bytes more.
+
 ## Decisions
 
 **`Map(record, ordinals)`, not a method that returns a delegate.** Both are as fast. The overload is a plain static method
@@ -34,8 +44,8 @@ result stays the same as in 8.0. The dictionaries of `MappingValidation` have ru
 **No lookup when `FieldCount` is 0.** The column check skips such a reader (a command without a result set), and
 `GetOrdinal` would throw on it. There are no rows to map.
 
-**The generated code has one body.** `To<Type>(record)` looks up the ordinals and passes them to the same code that the
-new `Map` uses, so the two cannot differ.
+**The generated code has one body.** `To<Type>(record)` looks up the ordinals, on the stack, and passes them to the internal
+`__Map` that the new `Map` calls too, so the two cannot differ.
 
 ## Risks
 

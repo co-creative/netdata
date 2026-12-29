@@ -6,6 +6,16 @@ The playground includes an opt-in browser storage experiment that saves SQLite s
 
 The playground can also open a selected SQLite file as a temporary local copy at `/finance.db` for snippets. The copy is discarded on reload and does not change the original.
 
+## Unreleased
+
+### Changed
+
+- The generic read methods, such as `AsEnumerable<T>()`, look up the position of each column once per result set, not for every row. Reading many rows takes less time; how much depends on the provider. Rebuild your project, so that the source generator writes the new code. See [What is generated](SOURCE_GENERATOR.md#what-is-generated).
+
+### Added
+
+- `IMapFromDataRecord<T>` has a second `Map`, which takes the column positions. It has a default implementation, so a type that implements the interface by hand needs no change.
+
 ## 8.0.0
 
 Released 2026-12-28.

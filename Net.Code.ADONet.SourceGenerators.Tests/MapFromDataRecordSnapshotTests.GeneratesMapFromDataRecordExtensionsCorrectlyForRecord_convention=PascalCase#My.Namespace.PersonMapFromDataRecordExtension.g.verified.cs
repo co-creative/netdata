@@ -8,9 +8,14 @@ public static partial class PersonMapper
 {
     public static global::My.Namespace.Person ToPerson(this IDataRecord record)
     {
-        var __ordinal_Id = record.GetOrdinal("Id");
-        var __ordinal_Age = record.GetOrdinal("Age");
-        var __ordinal_Name = record.GetOrdinal("Name");
+        global::System.ReadOnlySpan<int> ordinals = stackalloc int[] { record.GetOrdinal("Id"), record.GetOrdinal("Age"), record.GetOrdinal("Name") };
+        return __Map(record, ordinals);
+    }
+    internal static global::My.Namespace.Person __Map(IDataRecord record, global::System.ReadOnlySpan<int> ordinals)
+    {
+        var __ordinal_Id = ordinals[0];
+        var __ordinal_Age = ordinals[1];
+        var __ordinal_Name = ordinals[2];
         return new global::My.Namespace.Person (record.IsDBNull(__ordinal_Id) ? throw NullValue(record, __ordinal_Id) : record.ReadInt32(__ordinal_Id),record.IsDBNull(__ordinal_Age) ? null : record.ReadInt32(__ordinal_Age),record.GetString(__ordinal_Name));
     }
     private static System.NullReferenceException NullValue(IDataRecord record, int ordinal) => new("Column '" + record.GetName(ordinal) + "' is NULL, but the Person member it maps to is a non-nullable value type. Make that member nullable (e.g. int?), or filter or replace NULL in the query.");
@@ -19,6 +24,7 @@ public static partial class PersonMapper
 partial record Person : global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>, global::Net.Code.ADONet.IMapToTable<global::My.Namespace.Person>
 {
     static global::My.Namespace.Person global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>.Map(global::System.Data.IDataRecord record) => global::My.Namespace.PersonMapper.ToPerson(record);
+    static global::My.Namespace.Person global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>.Map(global::System.Data.IDataRecord record, global::System.ReadOnlySpan<int> ordinals) => global::My.Namespace.PersonMapper.__Map(record, ordinals);
     private static readonly global::Net.Code.ADONet.MappedColumn[] __mappedColumns = new global::Net.Code.ADONet.MappedColumn[] { new("Id", typeof(int), false), new("Age", typeof(int), true), new("Name", typeof(string), false) };
     static global::System.Collections.Generic.IReadOnlyList<global::Net.Code.ADONet.MappedColumn> global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>.Columns => __mappedColumns;
     static global::Net.Code.ADONet.TableMapping<global::My.Namespace.Person> global::Net.Code.ADONet.IMapToTable<global::My.Namespace.Person>.Table => new(new global::Net.Code.ADONet.TableColumn<global::My.Namespace.Person>[]

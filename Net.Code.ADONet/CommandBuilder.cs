@@ -205,9 +205,9 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
         }
         using (reader)
         {
-            CheckColumns<T>(reader);
+            var ordinals = CheckColumns<T>(reader);
             while (Read(reader, null))
-                yield return T.Map(reader);
+                yield return T.Map(reader, ordinals);
         }
     }
 
@@ -408,9 +408,9 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
     private IReadOnlyCollection<T> GetCheckedResultSet<T>(ResultSets sets) where T : IMapFromDataRecord<T>
     {
         var reader = sets.Current();
-        CheckColumns<T>(reader);
+        var ordinals = CheckColumns<T>(reader);
         var list = new List<T>();
-        while (reader.Read()) list.Add(T.Map(reader));
+        while (reader.Read()) list.Add(T.Map(reader, ordinals));
         sets.Next();
         return list;
     }
@@ -418,9 +418,9 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
     private async Task<IReadOnlyCollection<T>> GetCheckedResultSetAsync<T>(ResultSets sets, CancellationToken cancellationToken) where T : IMapFromDataRecord<T>
     {
         var reader = sets.Current();
-        CheckColumns<T>(reader);
+        var ordinals = CheckColumns<T>(reader);
         var list = new List<T>();
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) list.Add(T.Map(reader));
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) list.Add(T.Map(reader, ordinals));
         await sets.NextAsync(cancellationToken).ConfigureAwait(false);
         return list;
     }
@@ -454,16 +454,28 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
     }
 
     /// <summary>
-    /// Checks the columns of the reader's current result set against <typeparamref name="T"/>, before its first row.
+    /// Checks the columns of the reader's current result set against <typeparamref name="T"/>, before its first row,
+    /// and returns the position of each of its columns. They hold for this result set only: another one can have the
+    /// same columns in another order.
     /// </summary>
-    private void CheckColumns<T>(IDataRecord reader) where T : IMapFromDataRecord<T>
-        => MappingValidation.Check(reader, typeof(T), T.Columns, config.CheckColumnTypes, Command.CommandText, allowNarrowing: config.AllowNarrowingConversions);
+    private int[] CheckColumns<T>(IDataRecord reader) where T : IMapFromDataRecord<T>
+    {
+        var columns = T.Columns;
+        MappingValidation.Check(reader, typeof(T), columns, config.CheckColumnTypes, Command.CommandText, allowNarrowing: config.AllowNarrowingConversions);
+        // no result set, so no columns and no rows
+        if (reader.FieldCount == 0)
+            return [];
+        var ordinals = new int[columns.Count];
+        for (var i = 0; i < ordinals.Length; i++)
+            ordinals[i] = reader.GetOrdinal(columns[i].Name);
+        return ordinals;
+    }
 
     /// <summary>Checks the columns and returns the generated mapper (for a recorded reader).</summary>
     private Func<IDataRecord, T> CheckedMap<T>(IDataRecord reader) where T : IMapFromDataRecord<T>
     {
-        CheckColumns<T>(reader);
-        return T.Map;
+        var ordinals = CheckColumns<T>(reader);
+        return record => T.Map(record, ordinals);
     }
 
     private static IReadOnlyCollection<T> GetResultSet<T>(ResultSets sets, Func<IDataRecord, T> map)
@@ -598,7 +610,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
             yield break;
         }
         await using var _ = reader.ConfigureAwait(false);
-        CheckColumns<T>(reader);
+        var ordinals = CheckColumns<T>(reader);
         while (true)
         {
             // not a helper method: that would be a second state machine for every row
@@ -612,7 +624,7 @@ public partial class CommandBuilder(DbCommand command, DbConfig config, ILogger?
                 throw;
             }
             if (!hasRow) yield break;
-            yield return T.Map(reader);
+            yield return T.Map(reader, ordinals);
         }
     }
 

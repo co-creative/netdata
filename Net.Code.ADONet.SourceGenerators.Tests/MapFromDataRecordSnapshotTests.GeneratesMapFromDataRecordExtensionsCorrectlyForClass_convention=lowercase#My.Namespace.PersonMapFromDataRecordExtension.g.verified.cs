@@ -8,40 +8,45 @@ public static partial class PersonMapper
 {
     public static global::My.Namespace.Person ToPerson(this IDataRecord record)
     {
-        var __ordinal_Id = record.GetOrdinal("id");
-        var __ordinal_Age = record.GetOrdinal("TheAge");
-        var __ordinal_Float = record.GetOrdinal("float");
-        var __ordinal_NullableFloat = record.GetOrdinal("nullable_float");
-        var __ordinal_Double = record.GetOrdinal("double");
-        var __ordinal_NullableDouble = record.GetOrdinal("nullable_double");
-        var __ordinal_Short = record.GetOrdinal("short");
-        var __ordinal_NullableShort = record.GetOrdinal("nullable_short");
-        var __ordinal_Long = record.GetOrdinal("long");
-        var __ordinal_NullableLong = record.GetOrdinal("nullable_long");
-        var __ordinal_Char = record.GetOrdinal("char");
-        var __ordinal_NullableChar = record.GetOrdinal("nullable_char");
-        var __ordinal_Byte = record.GetOrdinal("byte");
-        var __ordinal_NullableByte = record.GetOrdinal("nullable_byte");
-        var __ordinal_MyGuid = record.GetOrdinal("my_guid");
-        var __ordinal_NullableGuid = record.GetOrdinal("nullable_guid");
-        var __ordinal_IsGood = record.GetOrdinal("is_good");
-        var __ordinal_IsBad = record.GetOrdinal("is_bad");
-        var __ordinal_BirthDate = record.GetOrdinal("birth_date");
-        var __ordinal_LastSeen = record.GetOrdinal("last_seen");
-        var __ordinal_HireDate = record.GetOrdinal("hire_date");
-        var __ordinal_ExitDate = record.GetOrdinal("exit_date");
-        var __ordinal_StartTime = record.GetOrdinal("start_time");
-        var __ordinal_EndTime = record.GetOrdinal("end_time");
-        var __ordinal_Duration = record.GetOrdinal("duration");
-        var __ordinal_Pause = record.GetOrdinal("pause");
-        var __ordinal_CreatedAt = record.GetOrdinal("created_at");
-        var __ordinal_DeletedAt = record.GetOrdinal("deleted_at");
-        var __ordinal_Photo = record.GetOrdinal("photo");
-        var __ordinal_Thumbnail = record.GetOrdinal("thumbnail");
-        var __ordinal_Status = record.GetOrdinal("status");
-        var __ordinal_PreviousStatus = record.GetOrdinal("previous_status");
-        var __ordinal_Name = record.GetOrdinal("name");
-        var __ordinal_MiddleName = record.GetOrdinal("middle_name");
+        global::System.ReadOnlySpan<int> ordinals = stackalloc int[] { record.GetOrdinal("id"), record.GetOrdinal("TheAge"), record.GetOrdinal("float"), record.GetOrdinal("nullable_float"), record.GetOrdinal("double"), record.GetOrdinal("nullable_double"), record.GetOrdinal("short"), record.GetOrdinal("nullable_short"), record.GetOrdinal("long"), record.GetOrdinal("nullable_long"), record.GetOrdinal("char"), record.GetOrdinal("nullable_char"), record.GetOrdinal("byte"), record.GetOrdinal("nullable_byte"), record.GetOrdinal("my_guid"), record.GetOrdinal("nullable_guid"), record.GetOrdinal("is_good"), record.GetOrdinal("is_bad"), record.GetOrdinal("birth_date"), record.GetOrdinal("last_seen"), record.GetOrdinal("hire_date"), record.GetOrdinal("exit_date"), record.GetOrdinal("start_time"), record.GetOrdinal("end_time"), record.GetOrdinal("duration"), record.GetOrdinal("pause"), record.GetOrdinal("created_at"), record.GetOrdinal("deleted_at"), record.GetOrdinal("photo"), record.GetOrdinal("thumbnail"), record.GetOrdinal("status"), record.GetOrdinal("previous_status"), record.GetOrdinal("name"), record.GetOrdinal("middle_name") };
+        return __Map(record, ordinals);
+    }
+    internal static global::My.Namespace.Person __Map(IDataRecord record, global::System.ReadOnlySpan<int> ordinals)
+    {
+        var __ordinal_Id = ordinals[0];
+        var __ordinal_Age = ordinals[1];
+        var __ordinal_Float = ordinals[2];
+        var __ordinal_NullableFloat = ordinals[3];
+        var __ordinal_Double = ordinals[4];
+        var __ordinal_NullableDouble = ordinals[5];
+        var __ordinal_Short = ordinals[6];
+        var __ordinal_NullableShort = ordinals[7];
+        var __ordinal_Long = ordinals[8];
+        var __ordinal_NullableLong = ordinals[9];
+        var __ordinal_Char = ordinals[10];
+        var __ordinal_NullableChar = ordinals[11];
+        var __ordinal_Byte = ordinals[12];
+        var __ordinal_NullableByte = ordinals[13];
+        var __ordinal_MyGuid = ordinals[14];
+        var __ordinal_NullableGuid = ordinals[15];
+        var __ordinal_IsGood = ordinals[16];
+        var __ordinal_IsBad = ordinals[17];
+        var __ordinal_BirthDate = ordinals[18];
+        var __ordinal_LastSeen = ordinals[19];
+        var __ordinal_HireDate = ordinals[20];
+        var __ordinal_ExitDate = ordinals[21];
+        var __ordinal_StartTime = ordinals[22];
+        var __ordinal_EndTime = ordinals[23];
+        var __ordinal_Duration = ordinals[24];
+        var __ordinal_Pause = ordinals[25];
+        var __ordinal_CreatedAt = ordinals[26];
+        var __ordinal_DeletedAt = ordinals[27];
+        var __ordinal_Photo = ordinals[28];
+        var __ordinal_Thumbnail = ordinals[29];
+        var __ordinal_Status = ordinals[30];
+        var __ordinal_PreviousStatus = ordinals[31];
+        var __ordinal_Name = ordinals[32];
+        var __ordinal_MiddleName = ordinals[33];
         return new global::My.Namespace.Person
         {
             Id = record.IsDBNull(__ordinal_Id) ? throw NullValue(record, __ordinal_Id) : record.ReadInt32(__ordinal_Id),
@@ -86,6 +91,7 @@ public static partial class PersonMapper
 partial class Person : global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>, global::Net.Code.ADONet.IMapToTable<global::My.Namespace.Person>
 {
     static global::My.Namespace.Person global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>.Map(global::System.Data.IDataRecord record) => global::My.Namespace.PersonMapper.ToPerson(record);
+    static global::My.Namespace.Person global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>.Map(global::System.Data.IDataRecord record, global::System.ReadOnlySpan<int> ordinals) => global::My.Namespace.PersonMapper.__Map(record, ordinals);
     private static readonly global::Net.Code.ADONet.MappedColumn[] __mappedColumns = new global::Net.Code.ADONet.MappedColumn[] { new("id", typeof(int), false), new("TheAge", typeof(int), true), new("float", typeof(float), false), new("nullable_float", typeof(float), true), new("double", typeof(double), false), new("nullable_double", typeof(double), true), new("short", typeof(short), false), new("nullable_short", typeof(short), true), new("long", typeof(long), false), new("nullable_long", typeof(long), true), new("char", typeof(char), false), new("nullable_char", typeof(char), true), new("byte", typeof(byte), false), new("nullable_byte", typeof(byte), true), new("my_guid", typeof(global::System.Guid), false), new("nullable_guid", typeof(global::System.Guid), true), new("is_good", typeof(bool), false), new("is_bad", typeof(bool), true), new("birth_date", typeof(global::System.DateTime), false), new("last_seen", typeof(global::System.DateTime), true), new("hire_date", typeof(global::System.DateOnly), false), new("exit_date", typeof(global::System.DateOnly), true), new("start_time", typeof(global::System.TimeOnly), false), new("end_time", typeof(global::System.TimeOnly), true), new("duration", typeof(global::System.TimeSpan), false), new("pause", typeof(global::System.TimeSpan), true), new("created_at", typeof(global::System.DateTimeOffset), false), new("deleted_at", typeof(global::System.DateTimeOffset), true), new("photo", typeof(byte[]), false), new("thumbnail", typeof(byte[]), true), new("status", typeof(global::My.Namespace.Status), false), new("previous_status", typeof(global::My.Namespace.Status), true), new("name", typeof(string), false), new("middle_name", typeof(string), true) };
     static global::System.Collections.Generic.IReadOnlyList<global::Net.Code.ADONet.MappedColumn> global::Net.Code.ADONet.IMapFromDataRecord<global::My.Namespace.Person>.Columns => __mappedColumns;
     static global::Net.Code.ADONet.TableMapping<global::My.Namespace.Person> global::Net.Code.ADONet.IMapToTable<global::My.Namespace.Person>.Table => new(new global::Net.Code.ADONet.TableColumn<global::My.Namespace.Person>[]
