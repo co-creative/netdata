@@ -29,11 +29,10 @@ it is picked up. Remove an entry when its change is created.
 - **Agent rule files for other tools** (Copilot instructions, Cursor rules) generated from `docs/FOR_AGENTS.md`, if
   `llms.txt` turns out not to be enough.
 
-## Before and after 8.0.0
+## Releasing
 
 - **After a release that breaks the public API:** `Net.Code.ADONet/CompatibilitySuppressions.xml` lists the breaks against the
   baseline. Once that release is the baseline they are unnecessary, which fails the pack in `release.yml`, after the tag is
   pushed. Delete the file and set `KitPackageValidationBaseline` in the same commit. Validation is incremental: delete
   `obj/**/*.ValidatePackage.semaphore` before a local pack.
   Do this before the next `kit release`, and pack locally with the new baseline: 8.0.0-preview.8 failed on it.
-- **After 8.0.0 is published:** the next `kit release` sets the baseline to 8.0.0 (task 7.4 of `streamline-api-v8`).

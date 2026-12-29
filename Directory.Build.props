@@ -5,6 +5,6 @@
     <!-- The package version: kit release sets it (RELEASING.md), and the version that package validation compares
          with. -->
     <Version>8.0.0</Version>
-    <KitPackageValidationBaseline>8.0.0-preview.12</KitPackageValidationBaseline>
+    <KitPackageValidationBaseline>8.0.0</KitPackageValidationBaseline>
   </PropertyGroup>
 </Project>
