@@ -143,7 +143,7 @@ At run time:
 
 ## Ask the database
 
-When the `netsql` tool or its MCP server is available, use it instead of guessing names, types and nullability. These commands never run the SQL. `netsql query` does run it, and can change data: use it only when the user asks for it.
+When the user has set a connection, use the `netsql` tool or its MCP server instead of guessing names, types and nullability. These commands never run the SQL. `netsql query` does run it, and can change data: use it only when the user asks for it.
 
 | Question | Command | MCP tool |
 |---|---|---|
@@ -151,6 +151,14 @@ When the `netsql` tool or its MCP server is available, use it instead of guessin
 | Is this SQL valid, and what does it take and return? | `netsql describe "SELECT ..."` | `db_describe` |
 | Which record reads this query? | `netsql record Order "SELECT ..."` | `db_record` |
 | Does the SQL in the project fit the database? | `netsql check` | `db_check` |
+
+When `netsql` is not installed, run it from its package. This needs the .NET 10 SDK or later, and installs nothing:
+
+```bash
+dotnet dnx Net.Code.ADONet.Tool@8.2.0 --yes -- schema --table "Order*"
+```
+
+What follows `--` is what follows `netsql` in every command on this page.
 
 The user sets the connection in an environment variable (`NETSQL_CONNECTION`, `NETSQL_PROVIDER`). Do not ask for a connection string, and do not write one in a file. See [The netsql command](https://co-creative.github.io/netdata/CLI.md) and [MCP server](https://co-creative.github.io/netdata/MCP.md).
 

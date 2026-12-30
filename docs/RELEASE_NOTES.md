@@ -6,6 +6,10 @@ The playground includes an opt-in browser storage experiment that saves SQLite s
 
 The playground can also open a selected SQLite file as a temporary local copy at `/finance.db` for snippets. The copy is discarded on reload and does not change the original.
 
+## Unreleased
+
+- The agent skill gives the command that runs the `netsql` tool without installing it. See [The agent skill](AGENT_SKILL.md).
+
 ## 8.2.0
 
 Released 2026-12-30.
