@@ -25,29 +25,28 @@ public sealed class AgentSkillTests
     [Test]
     public async Task Skill_IsUpToDate()
     {
-        var expected = AgentGuide.Skill(Docs);
-        var actual = File.ReadAllText(Path.Combine(Repository, SkillPath));
+        var outOfDate = AgentGuide.OutOfDate(Docs, Path.Combine(Repository, SkillPath));
 
-        await Assert.That(Normalize(expected) == Normalize(actual)).IsTrue().Because($"{SkillPath} is out of date. Regenerate it with: {RegenerateCommand}");
+        await Assert.That(outOfDate).IsEmpty().Because($"the skill is out of date. Regenerate it with: {RegenerateCommand}");
     }
 
     [Test]
-    public async Task PackageGuide_IsUpToDate_AndIsTheSkillBody()
+    public async Task PackageGuide_IsUpToDate_AndLinksToTheSite()
     {
         var actual = File.ReadAllText(Path.Combine(Repository, GuidePath));
 
         await Assert.That(Normalize(AgentGuide.Guide(Docs)) == Normalize(actual)).IsTrue().Because($"{GuidePath} is out of date. Regenerate it with: {RegenerateCommand}");
-        await Assert.That(Normalize(AgentGuide.Skill(Docs))).EndsWith(Normalize(actual));
+        await Assert.That(actual).Contains("](https://co-creative.github.io/netdata/READING.md)").Because("the package has one file");
     }
 
     [Test]
-    public async Task Skill_HasFrontMatter_AndAbsoluteLinks()
+    public async Task Skill_HasFrontMatter_AndLinksToItsReferences()
     {
         var skill = Normalize(AgentGuide.Skill(Docs));
 
         await Assert.That(skill).StartsWith("---\nname: netdata\ndescription: \"");
         await Assert.That(skill[..skill.IndexOf("\n---\n", 4, StringComparison.Ordinal)]).Contains("[MapFromDataRecord]");
-        await Assert.That(skill).Contains("](https://co-creative.github.io/netdata/READING.md)");
+        await Assert.That(skill).Contains("](references/READING.md)");
         await Assert.That(skill).DoesNotContain("](READING.md)");
     }
 

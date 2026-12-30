@@ -8,7 +8,7 @@ The playground can also open a selected SQLite file as a temporary local copy at
 
 ## Unreleased
 
-- The agent skill gives the command that runs the `netsql` tool without installing it. See [The agent skill](AGENT_SKILL.md).
+- The agent skill gives the command that runs the `netsql` tool without installing it, and has the pages it links to, so it can be read without a network. See [The agent skill](AGENT_SKILL.md).
 
 ## 8.2.0
 
